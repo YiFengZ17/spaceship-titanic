@@ -1,0 +1,11 @@
+=== ROLE: round1_main_plan | MODEL: gemini-4-neon-high ===
+
+已完成第 1 轮全局规划并写入合法 JSON 文件 [round_1_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_brief.json)（未修改任何模型或共享代码）。
+
+**本轮规划要点摘要：**
+- **核心目标**：基于统一 5-Fold `StratifiedGroupKFold`（[cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py)）与 100% 确定性清洗底座（[features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py)），同步落地 3 个不同模型家族，将 `Train-Val` 落差由 `exp005c` 的 `0.068` 压降至 `<= 0.055`，缓解 `Earth/Deck G` 及 `0.35-0.65` 边界带方差，构建超越单模型并冲击 `>= 0.8180` 的多家族融合。
+- **3 条互不重叠的并行方向**：
+  1. **强正则化 LightGBM**：限制叶子/深度、强化采样与 L1/L2 正则及可选 `extra_trees` + 极精简正交特征（`CabinNum` 粗粒度空间表达、`log1p` 消费与 `Earth/Deck G` 精简交互），遏制细粒度记忆。
+  2. **CatBoost 对称树**：利用原生 `cat_features` 与对称树抗过拟合特性，形成与 Leaf-wise LightGBM 互补的概率与误差分布。
+  3. **XGBoost 正则化 Depth-wise 树**：结合 `log1p` 数值视角与 `min_child_weight`/`gamma`/L1/L2 强正则，补齐第三模型家族多样性。
+- **硬性约束与验收标准**：明确零标签泄漏、折内拟合、显式线程数 `<= 4`（遵守 `L000`）、仅使用环境已装库（`lightgbm`/`catboost`/`xgboost`/`scikit-learn`/`scipy`）、并行脚本文件隔离，以及 Round 1 与最终交付门控标准。

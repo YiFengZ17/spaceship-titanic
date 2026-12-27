@@ -1,0 +1,17 @@
+=== ROLE: round2_summary | MODEL: gemini-4-neon-high ===
+
+已完成第 2 轮全流程复盘，并向 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) 追加了 5 条结构化教训（`L007`–`L011`），保留全部历史记录（`L000`–`L006`），已通过 JSON 合法性与字段完整性校验（共 12 条）。
+
+### 第 2 轮新增教训摘要（`L007`–`L011`）
+
+| ID | 来源 Agent | 类别 | 核心问题与下一轮硬约束 |
+| :--- | :--- | :--- | :--- |
+| **L007** | `experiment_exp009/exp011` | `infra` | **算力失控与 420s 超时致突破丢失**：3 个实验 Worker 均触达 `DEADLINE_EXCEEDED`，[exp009](file:///home/yifeng/projects/spaceship-titanic/src/exp009_catboost_reg_groupctx.py)（~250 次 CatBoost）与 [exp011](file:///home/yifeng/projects/spaceship-titanic/src/exp011_nontree_mlp_spline.py)（~160 次 CPU MLP）被强杀零落盘，直接丢掉了 `exp009` Stage 1 已跑出的 **OOF Acc 0.82009 / Gap 0.04285 / Deck G 0.72138** 突破。<br>**规则**：单脚本运行预算 `<= 150s`（CatBoost `<= 45`、CPU MLP `<= 35`、XGB/LGBM `<= 60` 次拟合），禁止全量 LOO/LOO2 循环，且每阶段立即落盘 checkpoint。 |
+| **L008** | `experiment_exp010/exp011` | `feature_engineering` | **纯 `min(oof_logloss)` 自动回退抹杀高准确率特征**：[exp010](file:///home/yifeng/projects/spaceship-titanic/src/exp010_xgboost_diverse_groupctx.py) 中 `B2c_core_ctx_freq`（Acc `0.81663`, `+0.00230`, Deck G `+0.59pp`）与 `exp011` 中 `with_group_ctx`（Acc `0.81088`, `+0.41pp`, Deck G `+0.39pp`）均因 LogLoss 仅高出 `0.00065~0.00166` 而被脚本自动丢弃。<br>**规则**：禁止纯以 `min(oof_logloss)` 作自动特征回退门槛，须改为兼顾主指标 Accuracy、Deck G 与合理 LogLoss 容差（`<= +0.0015`）的复合门禁。 |
+| **L009** | `experiment_exp010` | `model_tuning` | **XGBoost 选用 `lossguide` 沦为 `exp006` 克隆体**：最终 `exp010` 退回 29 维并选用 `lossguide(max_leaves=20)`，导致与 `exp006` 相关度升至 **`0.99848`**（Deck G `0.99765`，预测分歧仅 `1.63%`），OOF Acc 仅 `0.81456`。<br>**规则**：XGBoost 禁用 `lossguide`，强制 `grow_policy='depthwise'`（`max_depth=4~5`）+ 锁定 GroupA 与消费结构/频次特征 + 收紧 `colsample_bytree=0.45~0.55` 与类别切分，设定务实相关性预期（`r <= 0.993`）。 |
+| **L010** | `research` | `feature_engineering` | **GroupA 与 GroupB 特征信噪比剧烈分化**：`exp009` 消融显示 **GroupA**（`GroupNumChildren, GroupHasAdult, FineAgeStage`）单枪匹马带来 `+0.38pp` 全局 Acc、`+1.06pp` Deck G 且 Gap 降至 `0.04285`；而留一法 **GroupB**（`OtherCryoRate, OtherTotalSpendLog, OtherHasSpend`）单独引入使 LogLoss 恶化 `+0.00102`，与 GroupA 打包后反而拉低全部核心指标。<br>**规则**：第 3 轮将 GroupA 3 特征直接推广至全 4 个合规模型家族，禁止默认捆绑 GroupB 留一法特征。 |
+| **L011** | `experiment_exp011` | `bug` | **非树模型过严全局相关性门禁与重复 `log1p` 缺陷**：`exp011` 中 `_is_compliant` 硬编码全局 `r < 0.96`，会在未超时情况下静默淘汰强非树 `MLP-8seed`（`0.80789+`, `r=0.973~0.976`）而错误选择欠拟合 `Spline-LogReg`（`0.79524`, `r=0.929~0.935`）；同时 `OtherTotalSpendLog` 被重复执行二次 `log1p`。<br>**规则**：将非树模型全局相关性门槛放宽至 `< 0.980`（并重点监控边界带/Deck G `< 0.95`），修复重复 `log1p` 并补入 GroupA 特征。 |
+
+### 关键参考文件
+- 教训库：[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json)
+- 测评与规划依据：[round_2_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_eval.json)、[round_2_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_brief.json)、[round_2_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_proposals.json)、[round_2_exp010_xgboost_diverse_groupctx_result.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_exp010_xgboost_diverse_groupctx_result.json)

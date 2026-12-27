@@ -1,0 +1,25 @@
+{
+  "exp_id": "exp006_lgbm_reg_spatial",
+  "round": 1,
+  "script_path": "src/exp006_lgbm_reg_spatial.py",
+  "model_family": "lightgbm",
+  "status": "success",
+  "oof_acc": 0.814563,
+  "oof_logloss": 0.377831,
+  "train_acc": 0.863453,
+  "train_val_gap": 0.04889,
+  "fold_mean": 0.814562,
+  "fold_std": 0.007702,
+  "fold_scores": [
+    0.812536,
+    0.829212,
+    0.813686,
+    0.806674,
+    0.810702
+  ],
+  "test_pos_rate": 0.509469,
+  "num_features": 29,
+  "notes": "Strong-regularized Leaf-wise LightGBM (num_leaves=15, max_depth=5, min_child_samples=50, path_smooth=10.0, L1=1.0, L2=8.0) with 5-seed fold bagging and 4 orthogonal spatial/age features (GroupNum, fold-fit CabinNumRelInDeck, Deck_Side, AgeStage).",
+  "oof_path": "outputs/exp006_lgbm_reg_spatial_oof.npy",
+  "test_path": "outputs/exp006_lgbm_reg_spatial_test.npy"
+}

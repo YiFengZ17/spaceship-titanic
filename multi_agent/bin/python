@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+"""
+Cross-CLI CPU Guard Python Wrapper (护航 Codex CLI 与 AGY CLI)
+- 拦截脚本中危险的 n_jobs=-1 / thread_count=-1 / nthread=-1
+- 实时监测系统负载与并发训练进程数，超载时平滑退避等待而非锁死
+- 强制注入 4 线程 OpenMP/BLAS/LightGBM 上限并以 nice -n 5 启动真实 conda python
+"""
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+REAL_PYTHON = "/home/yifeng/miniconda3/envs/kaggle/bin/python"
+MAX_THREADS = "4"
+MAX_CONCURRENT = 4
+UNBOUNDED_RE = re.compile(
+    r"""(?:\b(?:n_jobs|thread_count|nthread|num_threads)\s*=\s*-1\b|["'](?:n_jobs|thread_count|nthread|num_threads)["']\s*:\s*-1\b)"""
+)
+
+def count_active_train_procs() -> int:
+    cnt = 0
+    proc_root = Path("/proc")
+    if not proc_root.exists():
+        return 0
+    my_pid = str(os.getpid())
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit() or entry.name == my_pid:
+            continue
+        try:
+            cmd = (entry / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="ignore")
+        except OSError:
+            continue
+        if "spaceship-titanic" in cmd and "miniconda3/envs/kaggle/bin/python" in cmd and "orchestrator.py" not in cmd:
+            cnt += 1
+    return cnt
+
+def main() -> None:
+    args = sys.argv[1:]
+    # 1. 静态拦截目标 .py 文件中的 -1 无限制线程参数
+    for arg in args:
+        if arg.endswith(".py") and Path(arg).is_file():
+            try:
+                content = Path(arg).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if UNBOUNDED_RE.search(content):
+                sys.stderr.write(
+                    f"[CPU Guard Wrapper] 拒绝运行 {arg}：检测到无限制线程配置 (-1)。"
+                    f"请改为 n_jobs=4 / thread_count=4 / nthread=4 后重试！\n"
+                )
+                sys.exit(2)
+
+    # 2. 平滑负载退避（最多等待 20s）
+    nproc = os.cpu_count() or 8
+    for _ in range(10):
+        try:
+            load1 = os.getloadavg()[0]
+        except OSError:
+            load1 = 0.0
+        active = count_active_train_procs()
+        if active < MAX_CONCURRENT and load1 <= nproc * 0.90:
+            break
+        time.sleep(2.0)
+
+    # 3. 强制注入线程上限并降低调度优先级
+    for var in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "LIGHTGBM_NUM_THREADS",
+    ):
+        os.environ[var] = MAX_THREADS
+    try:
+        os.nice(5)
+    except OSError:
+        pass
+
+    os.execv(REAL_PYTHON, [REAL_PYTHON, *args])
+
+if __name__ == "__main__":
+    main()

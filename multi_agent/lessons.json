@@ -1,0 +1,204 @@
+{
+  "project": "spaceship-titanic",
+  "schema_version": 1,
+  "lessons": [
+    {
+      "id": "L000",
+      "round": 0,
+      "source_agent": "infra/exp002-004",
+      "category": "cpu_blocking",
+      "problem": "多个并行实验进程同时设置 LightGBM n_jobs=-1，在 16 核 WSL2 上产生 48 个 OpenMP 自旋线程，引发 Thread Oversubscription，将 1 秒实验拖慢到 13 分钟以上。",
+      "root_cause": "未按并行度分配线程预算，OpenMP ACTIVE 自旋锁死。",
+      "actionable_rule": "所有树模型必须显式限制线程数 <= 4（n_jobs=4 / thread_count=4 / nthread=4），并由 .agents/hooks.json cpu-guard 强制门控。"
+    },
+    {
+      "id": "L001",
+      "round": 0,
+      "source_agent": "exp003b/exp004",
+      "category": "feature_engineering",
+      "problem": "96% 概率猜测填补 CryoSleep（exp003b）和一次堆砌 23 个冗余消费特征（exp004）均导致 CV 倒跌。",
+      "root_cause": "小样本（8693行）上噪声填补与高共线特征分散了树的分裂预算，引发过拟合。",
+      "actionable_rule": "缺失值逻辑填补仅保留 100% 确定性零冲突规则；新增特征必须精简、正交、每次受控消融。"
+    },
+    {
+      "id": "L002",
+      "round": 0,
+      "source_agent": "exp005c",
+      "category": "overfitting_cv_lb_gap",
+      "problem": "exp005c 默认 LightGBM (num_leaves=31, 零正则) Local CV 0.81525 但 Public LB 0.80383，且 Train-Val Acc 落差高达 +6.8%，Earth/Deck G 占总错误的 76.8%（53.1% 错误位于 0.35-0.65 边界带）。",
+      "root_cause": "默认树在小表上过度记忆 CabinNum 细粒度切分；单模型在噪声边界带方差过大。",
+      "actionable_rule": "必须引入强正则化、多模型家族多样性（LightGBM + CatBoost + XGBoost + 非树模型/线性/MLP），重点改善 Earth/Deck G 特征表征与边界带方差，严控 Train-Val 落差 <= 0.055。"
+    },
+    {
+      "id": "L003",
+      "round": 1,
+      "source_agent": "experiment_exp008",
+      "category": "model_tuning",
+      "problem": "exp008_xgboost_depthwise_logspend 采用多重强正则（max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0）并对 8 个金额列原位 log1p，结果出现明显欠拟合与严重同质化：OOF Acc 跌至 0.81192（较 exp005c 低 -0.00334，Fold 4/5 仅 0.80322），OOF LogLoss 恶化至 0.38140，且与 exp006（LGBM）的 OOF 概率 Pearson 相关高达 0.9974（Deck G 达 0.9969，预测分歧仅 2.06%），在四模型非负融合中权重几乎归零（0.0168）。",
+      "root_cause": "单调变换 log1p 保持数值排序不变，几乎不改变基于直方图的树模型分裂结构；同时叠加过严的多重正则约束过度压缩了 XGBoost 容量，且与 exp006 共享 28/29 相同特征，导致两者学出几乎一致的粗粒度边界。",
+      "actionable_rule": "禁止仅靠单调数值变换（如纯 log1p）期待跨 GBDT 家族产生融合多样性；XGBoost 调参须避免多项强正则过度叠加（第 2 轮适度放宽至 max_depth=5、min_child_weight=8~12、gamma=0.05~0.15 并构造差异化特征视角），同时必须引入真正的非树模型家族（如折内缩放/编码的 MLPClassifier 或 SplineTransformer + LogisticRegression，目标与 GBDT 相关性 < 0.96）。"
+    },
+    {
+      "id": "L004",
+      "round": 1,
+      "source_agent": "experiment_exp007",
+      "category": "overfitting",
+      "problem": "exp007_catboost_oblivious 虽取得本轮最强单模型成绩（OOF Acc 0.81698、OOF LogLoss 0.37368、0.35-0.65 边界带准确率 0.56440），但 train_acc=0.87547 导致 train_val_gap=0.05850，超出 L002 与第 1 轮门禁上限 <= 0.055（超限 +0.00350），且实验脚本未对超限做自动拦截或即时调参收敛。",
+      "root_cause": "8693 行小样本上，CatBoost 对称树在 depth=6、l2_leaf_reg=10.0 下叠加 9 个原生类别特征（含 Deck_Side、HomePlanet_Destination、CabinRegion 高阶在线 Ordered CTR 组合）仍存在一定训练集记忆，单靠对称树结构并不足以自动满足 <= 0.055 过拟合红线。",
+      "actionable_rule": "第 2 轮调优 CatBoost 必须显式收紧容量与叶节点正则（例如 depth=5、l2_leaf_reg=15~20、设置 min_data_in_leaf=30~50 或限制 max_ctr_complexity=2），在维持 OOF Acc >= 0.8170 与 LogLoss 优势的同时将 train_val_gap 严格压至 <= 0.055；所有实验脚本产出结果 JSON 时须自动校验并显式输出 overfitting_gate_passed = (train_val_gap <= 0.055)。"
+    },
+    {
+      "id": "L005",
+      "round": 1,
+      "source_agent": "research",
+      "category": "feature_engineering",
+      "problem": "第 1 轮新增的空间与个体交互特征（GroupNum、CabinNumRelInDeck、Deck_Side、AgeStage、CabinRegion）未能实质突破核心误差瓶颈：单模型 Earth/Deck G 准确率仅从 exp005c 的 0.71004 微升至 0.71043~0.71083（+0.00039~+0.00078），最难子群 Deck G & CryoSleep=True（n=1350，占总错误 28.7%）单模型仍停留在 0.651~0.659；同时 exp006 将 4 个新特征与极重正则（num_leaves=15, min_child_samples=50, path_smooth=10, min_split_gain=0.02）捆绑改动，导致 OOF Acc 反降 -0.00069、LogLoss 恶化 +0.00161、Fold Std 由 0.00653 升至 0.00770，无法清晰归因。",
+      "root_cause": "本轮新增特征仍停留在单行自身坐标或静态两两拼接，未向消费恒为 0 的 Deck G & CryoSleep=True 及零消费儿童群体提供同组同伴上下文信号；此外，研究提案未将特征增量消融与超参大幅收紧解耦，导致正则损失与特征收益相互掩盖。",
+      "actionable_rule": "第 2 轮针对 Earth/Deck G 须重点探索严格 X-only（零标签接触）的同组上下文与局部空间结构特征（如 GroupCryoRate、GroupMeanAge、GroupHasAdult、GroupHasSpender 等组内状态），且必须坚持控制变量消融：先在固定基座超参上验证新增特征对 Deck G 与全局 OOF LogLoss 的净收益，再做正则与超参微调。"
+    },
+    {
+      "id": "L006",
+      "round": 1,
+      "source_agent": "evaluator",
+      "category": "ensemble",
+      "problem": "集成评测暴露两项关键风险：(1) 无非负约束的 In-Fold LogReg Stacking (C=0.05) 虽将 OOF Acc 推高至 0.81963，但对与 exp006 高度共线（r=0.9974）的 exp008 赋予了负权重 -0.1925 并产生正向截距偏移 +0.0276，将 test_pos_rate 推高至 0.5205；(2) 仅融合本轮 3 个新模型（exp006+exp007+exp008）最高 OOF Acc 仅 0.81640，甚至低于单模型 exp007（0.81698），最终融合跃升至 0.81940 仍高度依赖第 0 轮高过拟合基线 exp005c（权重 35.7%，train_val_gap=0.0680，Public LB=0.80383）。",
+      "root_cause": "当候选基模型高度共线且强弱悬殊时，无约束线性/逻辑回归元学习器会通过正负权重对冲拟合 OOF 噪声、放大测试集方差；而本轮 3 个新模型中 exp006/exp008 同质偏弱，导致新模型集合缺乏与 exp007 互补的高精度成员，被迫依赖未正则化的 exp005c 提供多样性。",
+      "actionable_rule": "所有 Stacking/Blending 元学习器必须严格在折内拟合且强制非负约束（positive=True 或单纯形 w>=0, sum=1），直接淘汰出现负权重或导致 test_pos_rate 异常漂移的融合方案；第 2 轮须以“剔除高 Gap 历史模型 exp005c 后，仅靠全部合规（train_val_gap <= 0.055）多家族模型融合仍能稳定突破 0.819+”作为真多样性与低 CV-LB 落差的验收标准。"
+    },
+    {
+      "id": "L007",
+      "round": 2,
+      "source_agent": "experiment_exp009/exp011",
+      "category": "infra",
+      "problem": "第 2 轮 3 个并行实验 Worker 全部触发 420s 打印超时（DEADLINE_EXCEEDED）：exp009（运行 5m03s 在 Stage 1 LOO 中断）与 exp011（运行 4m55s 在 Stage 2 MLP alpha 扫描中断）被强杀且零 OOF/Test/JSON 落盘，exp010 亦在写盘后立即超时。尤为严重的是，exp009 超时前日志已证实 Stage 1 S1_plus_GroupA（强正则 CatBoost + 3 个 X-only 特征）取得单模型 OOF Acc=0.82009、LogLoss=0.37440、train_val_gap=0.04285、Deck G=0.72138 (+1.06pp)、Deck G Cryo=0.67333 (+1.78pp) 的重大突破，却因未做阶段性落盘并继续跑冗余 LOO/LOO2 而彻底丢失。",
+      "root_cause": "规划与实验脚本未在 420s Worker 超时（扣除编码与校验后实际运行窗口仅约 250~300s）内做硬算力预算：exp009 串行排布了最多约 250 次 CatBoost 拟合（4 基础 + 6 LOO + 5 二次 LOO × 2 seeds + 5 正则扫描 × 3 seeds + 5 最终 seeds，均 × 5 折且单次最高 3500 树）；exp011 串行排布了约 160 次 CPU MLPClassifier 拟合 + 45 次 LogisticRegression 拟合；且均缺乏阶段性 checkpoint，同时在 5 折外层 OOF 上执行 15+ 组贪心 LOO/LOO2 也增加了选择偏差风险。",
+      "actionable_rule": "第 3 轮起所有实验脚本必须遵守硬时长预算（目标总运行时间 <= 150s，为 420s 超时留足安全余量）：(1) 严控单脚本总拟合次数（CatBoost <= 45 次、CPU MLP <= 35 次、XGBoost/LGBM <= 60 次）；(2) 禁止在单脚本内编写全量 LOO/LOO2 循环或多阶段大网格，Stage 1 消融限 <= 3~4 组（1~2 seeds）、Stage 2 调参限 <= 2~3 组；(3) 每完成一个阶段即刻将当前最优合规 OOF/Test/JSON 覆盖落盘（checkpoint），确保超时绝不销毁已验证成果。"
+    },
+    {
+      "id": "L008",
+      "round": 2,
+      "source_agent": "experiment_exp010/exp011",
+      "category": "feature_engineering",
+      "problem": "exp010 与 exp011 在 Stage 1 自动特征选择中均因机械执行“纯最低 OOF LogLoss 胜出”而丢弃了显著提升准确率的新特征：exp010 中 B2c_core_ctx_freq 将 OOF Acc 提升至 0.81663（vs B0 0.81433, +0.00230）、Deck G 升至 0.71512 (+0.59pp)、边界带升至 0.56649 (+1.26pp) 且 gap=0.05254 合规，却因 LogLoss 仅高 +0.00065（0.379174 vs 0.378525）被退回 29 维 B0_spatial_age；exp011 中 with_group_ctx 将 4-seed MLP OOF Acc 推高 +0.41pp（0.80674 -> 0.81088）、Deck G 提升 +0.39pp（0.70066 -> 0.70457），同样因 LogLoss 略高 +0.00166（0.39801 vs 0.39635）被自动淘汰。",
+      "root_cause": "Spaceship Titanic 竞赛主指标是 0.5 阈值准确率（Accuracy），而 LogLoss 对少量高置信度离群样本极其敏感；高信噪比同组上下文与消费结构特征可实质改善分类边界（尤其 Earth/Deck G），但可能伴随 0.0006~0.0017 的轻微未校准 LogLoss 波动。将单一 min(oof_logloss) 设为无条件自动回退门槛，会静默撤销实验的核心特征改进。",
+      "actionable_rule": "禁止将单一 min(oof_logloss) 作为自动化特征消融的唯一回退门槛。特征选择须采用面向主指标的复合规则（例如：在满足 train_val_gap <= 0.055 前提下，若新特征集带来 OOF Acc >= +0.0015 且 Deck G Acc 正向提升，允许 delta_logloss <= +0.0015 并保留该特征集，后续再通过正则与集成校准概率），且禁止自动静默退回丢弃全部新增特征的旧基座。"
+    },
+    {
+      "id": "L009",
+      "round": 2,
+      "source_agent": "experiment_exp010",
+      "category": "model_tuning",
+      "problem": "exp010_xgboost_diverse_groupctx 未实现去同质化与精度达标：最终单模型 OOF Acc 仅 0.81456（低于目标 >= 0.8155，Deck G 仅 0.70965 低于 exp005c），且与合规 LightGBM exp006 的 OOF 概率 Pearson 相关高达 0.99848（Deck G 达 0.99765，预测分歧仅 1.63%），甚至比第 1 轮 exp008（r=0.99740）更同质；即便在 Stage 1 加入消费占比/熵与同组特征（B2a/B2c），与 exp006 相关度也仅降至 0.9971，远未达到 < 0.990。",
+      "root_cause": "两项缺陷叠加：(1) Stage 1 回退到与 exp006 高度重合的 29 维特征后，Stage 2 允许 grow_policy='lossguide'（max_leaves=20, max_depth=6）胜出，其在直方图与原生类别分裂下几乎等价于 LightGBM 的 leaf-wise 生长，导致完全克隆 exp006；(2) 在 8693 行小表上，CryoSleep、消费金额与 CabinNum 决定了大部分易分样本的近确定性概率，仅追加少量消费占比无法把两个直方图 GBDT（XGBoost vs LGBM）的全局相关度压至 < 0.990。",
+      "actionable_rule": "第 3 轮重构 XGBoost 必须：(1) 禁用 grow_policy='lossguide'，强制使用 grow_policy='depthwise'（max_depth=4~5）以与 leaf-wise LightGBM 保持树结构差异；(2) 显式锁定 GroupA + 非单调消费结构 + 折内频次/独热编码特征视图，并收紧特征子采样（colsample_bytree=0.45~0.55、colsample_bynode=0.60~0.70）与差异化类别切分（max_cat_to_onehot=4 或 OHE）；(3) 设定符合数据规律的多样性预期（XGBoost vs LGBM 目标 r <= 0.993 且单模型 OOF Acc >= 0.8165，将 r < 0.98 的强异构多样性交由 CatBoost 对称树与非树 MLP 承担）。"
+    },
+    {
+      "id": "L010",
+      "round": 2,
+      "source_agent": "research",
+      "category": "feature_engineering",
+      "problem": "exp009 受控消融暴露 X-only 同组特征内部存在显著正负分化：仅加 GroupA 3 特征（GroupNumChildren, GroupHasAdult, FineAgeStage）即令强正则 CatBoost 从 OOF Acc 0.81629（LogLoss 0.37519, Gap 0.04995, Deck G 0.71082, Deck G Cryo 0.65556）跃升至 0.82009 (+0.38pp)、LogLoss 0.37440 (-0.00079)、Gap 骤降至 0.04285 (-0.00710)、Deck G 0.72138 (+1.06pp)、Deck G Cryo 0.67333 (+1.78pp)；而 GroupB 留一法特征（OtherCryoRate, OtherTotalSpendLog, OtherHasSpend）单独加入反而使 LogLoss 恶化至 0.37621 (+0.00102)、Gap 升至 0.05082，与 GroupA 打包合并（S3_plus_All6）后全部核心指标（Acc 0.81951、LogLoss 0.37508、Deck G 0.72020、Deck G Cryo 0.67111）均弱于纯 GroupA。",
+      "root_cause": "GroupA 刻画全样本低噪声人口与家庭结构（Age==0 婴儿 vs 5..12 儿童 20pp 断崖 + 同组儿童数/有无成人），覆盖所有乘客并直接减少过拟合；而 GroupB 留一法同伴特征对占比过半的独行乘客（GroupSize==1）恒为 NaN 或 0，且在双人组缺失场景下噪声偏高，打包引入会稀释 GroupA 增益并抬高 LogLoss。",
+      "actionable_rule": "第 3 轮将已验证高信噪比的 3 特征 GroupA（GroupNumChildren, GroupHasAdult, FineAgeStage）直接作为标准特征升级推广至全部 4 个合规模型家族（CatBoost、LightGBM、XGBoost、MLP），禁止默认将 GroupB 留一法特征与 GroupA 捆绑打包；若需尝试任意 GroupB 单项，必须在 GroupA 基座上单特征验证且仅在 Acc 与 LogLoss 同步改善时保留。"
+    },
+    {
+      "id": "L011",
+      "round": 2,
+      "source_agent": "experiment_exp011",
+      "category": "bug",
+      "problem": "exp011_nontree_mlp_spline 静态代码与日志复盘发现两项隐蔽缺陷：(1) Stage 3 合规选择器 _is_compliant 硬编码 oof_corr_vs_exp006 < 0.96 且 oof_corr_vs_exp007 < 0.96，而实测强非树 MLP-8seed（Acc 0.80789+、LogLoss 0.39352、Gap 0.03014）与 GBDT 相关度为 0.973~0.976，仅有严重欠拟合的 Spline-LogReg（Acc 0.79524、LogLoss 0.43678、r=0.929~0.935）低于 0.96——即使脚本未超时也会静默淘汰高精度 MLP 并错误落盘弱线性模型；(2) use_group_ctx=True 时，已做过 np.log1p 的 OtherTotalSpendLog 被误加入 heavy_tail_cols，在 _log1p_preserve_nan 中被重复执行了二次 log1p。",
+      "root_cause": "Spaceship Titanic 约 65%~70% 样本为易分高置信度样本，任何达到 OOF Acc >= 0.808 的高精度非树模型与强 GBDT 的全局概率 Pearson 相关度必然落在 0.965~0.980 区间（核心异构分歧集中在 0.35~0.65 边界带与 Deck G）；将全局 r < 0.96 设为硬门禁会把多样性筛选异化为偏爱欠拟合弱模型。同时预处理特征列表未隔离原始消费列与已对数化衍生列。",
+      "actionable_rule": "第 3 轮非树模型（MLP/Spline）重构必须：(1) 将与 GBDT 的全局相关度约束调整为合理区间（全局 r < 0.980，并额外监控 0.35~0.65 边界带或 Deck G 子集相关度 < 0.95），禁止因过严全局相关度门禁而用 OOF Acc < 0.80 的弱线性模型替代高精度 MLP；(2) 修复 OtherTotalSpendLog 重复 log1p 缺陷（仅对原始尺度非负消费列做 log1p），并向 MLP 补充已验证的 GroupA（含 FineAgeStage）特征。"
+    },
+    {
+      "id": "L012",
+      "round": 3,
+      "source_agent": "experiment_exp012",
+      "category": "infra",
+      "problem": "exp012_catboost_reg_groupa 在 40 次拟合预算下，Stage 0+1 串行扫描 4 组单种子正则配置（R0~R3，共 20 fits）耗尽 101.9s（10 原生类别 CatBoost 在 thread_count=4 下实测约 5.1s/fit），导致 Stage 2 多种子平均在 30/40 fits（144.008s）触发内部 144s Deadline 回调并丢弃已跑完的 10 次拟合，退回仅含 1 个种子（seed=42）的 R2（stage='budget_fallback'）。该单种子落盘叠加了 4 选 1 的外层 OOF 乐观偏差（OOF Acc=0.821120，但 LogLoss=0.376172 反劣于 R0 的 0.375363），与完成 4~5 种子平均的 exp013/exp014/exp015 形成严重不对称基准，致使本轮所有严格折内非负融合（最高 Ridge 0.819855、Accuracy-Softmax 0.820775）均未能在全局准确率上超越单种子 exp012，直接阻塞最终交付门禁。",
+      "root_cause": "算力规划低估了 10 类别特征 CatBoost（iterations=2500, lr=0.03）的真实耗时（40 fits 实际需 ~200s > 150s 目标窗口），且将 50% 预算消耗在 l2_leaf_reg ∈ {18,20,22,26} 的单种子微调上；同时 Stage 2 未实现按种子粒度的增量平均与 checkpoint 落盘，触发截止时间时将阶段内中间种子全部作废。",
+      "actionable_rule": "第 4 轮对 CatBoost 必须执行：(1) 调参与多种子收敛解耦——单脚本总拟合上限收紧至 <= 25~30 fits（直接用零扫描的 5-seed 专用脚本，25 fits 约 115~130s，以消除单种子方差并将 LogLoss 压至 <= 0.3735）；(2) 多种子阶段必须每完成 1 个新种子立即增量平均并原子更新 checkpoint，杜绝中途超时丢弃已算种子并退回 1-seed；(3) 严禁将 1-seed 外层 OOF argmax 模型作为最终融合验收基准，入围最终融合池的主力 GBDT 必须全部完成 >= 5 seeds 收敛。"
+    },
+    {
+      "id": "L013",
+      "round": 3,
+      "source_agent": "experiment_exp013/exp014/exp015",
+      "category": "overfitting",
+      "problem": "本轮全部 3 个完成多种子收敛的实验均出现单种子择优后多种子显著回落现象：exp013 胜出配置 V3/D2 从 1-seed 0.816749 跌至 5-seed 0.815369（-0.138pp，尽管 LogLoss 从 0.380435 改善至 0.379755、Fold Std 从 0.00923 降至 0.00717）；exp014 胜出配置 M1/A1 从 1-seed 0.808812 跌至 4-seed 0.806281（-0.253pp，Deck G 同步下滑 -0.82pp）；exp015 胜出配置 L3 从 1-seed 0.817554 跌至 5-seed 0.816634（-0.092pp）。此外，基于单种子离散准确率排序还选中了概率校准更弱的配置（如 exp012 选出 LogLoss 更高 +0.00081 的 R2，exp014 选出 test_pos_rate=0.530 且 LogLoss 更差的 A1 而弃用更校准的 A2）。",
+      "root_cause": "在 8693 行小样本上，仅凭 1 个随机种子（seed=42）在 4~5 组配置中按离散 0.5 阈值准确率（如 0.8*OOF_Acc + 0.2*DeckG_Acc）取最大值，极易选中恰好踩中 0.5 边界随机波动的过乐观种子（典型虚高 +0.09pp~+0.25pp），该噪声收益在多种子平均后必然消退，并留下更差的底层概率校准。",
+      "actionable_rule": "第 4 轮在 Stage 1/2 做配置筛选时：(1) 轻量模型（LightGBM/XGBoost/MLP，单次耗时 < 2s）须至少使用 2~3 seeds 评估候选配置，禁止仅凭单种子离散 0.5 阈值准确率在多组接近配置中硬取 argmax；(2) 复合择优规则须提高校准与稳健性权重（同时核查 OOF LogLoss、Brier Score、Fold Std 与 test_pos_rate ∈ [0.495, 0.520]），避免因单种子 0.1pp 阈值噪声误选高 LogLoss 或正类率漂移配置。"
+    },
+    {
+      "id": "L014",
+      "round": 3,
+      "source_agent": "experiment_exp014",
+      "category": "model_tuning",
+      "problem": "exp014_nontree_mlp_groupa 虽验证了真实非树异构性（与 GBDT 全局 r=0.9634~0.9676、Deck G r=0.9112~0.9320，在 3 模型 Ridge 中仅占 4.8% 权重即取得全纯合规池最低 OOF LogLoss=0.373134），但单模型严重欠拟合且正类漂移：4-seed OOF Acc 仅 0.806281（较第 2 轮 exp011 的 0.81088 倒退 -0.46pp，远低于 >= 0.8110 目标）、OOF LogLoss 恶化至 0.406749（>> 0.3950 目标）、train_val_gap 低至 0.013258、Deck G 仅 0.699883、test_pos_rate=0.525368 超出 [0.49, 0.52] 红线，致使全池 Brier/LogLoss Simplex 与 4 家族 Ridge 均给其分配 0.0% 权重。同时，exp014 用自身 OOF [0.35, 0.65] 计算 boundary_035_065_acc（自报 0.55828），而统一到 exp005c 固定边界掩码（n=1910）后实际为 0.53665（虚高 +2.16pp）。",
+      "root_cause": "为规避第 2 轮 exp011 超时矫枉过正：同时将 MLP 的 L2 正则 alpha 放大 2~3 倍（由 exp011 的 0.20 飙升至 A1=0.60、A2/A3=0.35，A3 tanh 的 gap 跌至 0.0059）并砍半训练上限（max_iter: 350->150, n_iter_no_change: 25->15），在脚本仅用 60.6s（不足 150s 预算一半）的情况下严重压死模型容量与概率校准；且未按团队统一口径基于 exp005c OOF 固定诊断边界掩码。",
+      "actionable_rule": "第 4 轮重构非树 MLP 必须：(1) 保持 threadpool_limits(limits=1) 的高效配置，释放容量与迭代步数——将 alpha 下调至 {0.03, 0.08, 0.15}、恢复 max_iter=300 与 n_iter_no_change=20，将 train_val_gap 控制在健康拟合带 [0.025, 0.042]，目标 OOF Acc >= 0.8130、OOF LogLoss <= 0.386、test_pos_rate ∈ [0.495, 0.518]（若仍有轻微概率偏置可在折内做温度/Platt 校准）；(2) 所有实验脚本的 boundary_035_065_acc 与边界带相关度必须强制统一使用固定 exp005c OOF [0.35, 0.65] 掩码（n=1910），禁止各自按自身 OOF 划定边界。"
+    },
+    {
+      "id": "L015",
+      "round": 3,
+      "source_agent": "research",
+      "category": "feature_engineering",
+      "problem": "全面推广 GroupA 后，合规 LightGBM（exp015: OOF Acc=0.816634, Deck G=0.71591）与 Depth-wise XGBoost（exp013: OOF Acc=0.815369, LogLoss=0.379755, Deck G=0.71551）仍落后 CatBoost（exp012: 0.821120, Deck G=0.72216）多达 0.45pp~0.58pp；其中 exp013 强制 depthwise + max_depth=4 并堆砌至 40 维后，与 LGBM 相关度仍高达 0.99656（vs exp006）/ 0.99638（vs exp015），未达成 <= 0.993 目标反而恶化 LogLoss 至 0.37976，在 Brier/LogLoss 融合中权重归零（Ridge 仅 0.0078）。此外，提案对 exp013 三组特征视图的维度标注（32/39/41）与实际列名计数（31/38/40）均差 1 维。",
+      "root_cause": "CatBoost 领先 LGBM/XGBoost 近 0.5pp 的核心机制是其对 10 个原生类别（含 HomePlanet_Destination、CabinRegion、Deck_Side、FineAgeStage）内置了低方差在线 Ordered Target Statistics（二阶类别交互 CTR）；而 exp013/exp015 既缺失 CabinRegion 与平滑目标统计特征，又在 LGBM 放宽树深/叶数时（L1/L2）立刻突破 gap > 0.055 红线。此外，8693 行小表上约 65%~70% 易分样本决定了 XGBoost 与 LGBM 存在 ~0.995~0.997 的全局相关度物理下界，强行压浅至 depth=4 与强追全局 r<=0.993 只会损毁概率校准。",
+      "actionable_rule": "第 4 轮拉近 LGBM/XGBoost 与 CatBoost 差距并解锁真实融合增益，必须：(1) 为 LGBM 与 XGBoost 补齐 CabinRegion 及严格嵌套折内（仅在每折 tr_idx 内部做 K-Fold out-of-fold 平滑）Target Encoding（覆盖 Deck_Side、HomePlanet_Destination、CabinRegion、FineAgeStage 及关键二阶类别组合，严禁折外泄漏），目标推升至 OOF Acc >= 0.8185~0.8200、LogLoss <= 0.375；(2) XGBoost 取消牺牲校准度的 depth=4 与不切实际的全局 r_vs_exp006 <= 0.993 门禁，优先采用 max_depth=5 追求高精度与低 LogLoss，将强全局去相关性交由 CatBoost 与非树家族承担；(3) 科研提案须精确核对特征列名数量，确保与脚本断言一致。"
+    },
+    {
+      "id": "L016",
+      "round": 3,
+      "source_agent": "evaluator",
+      "category": "infra",
+      "problem": "第 3 轮测评 Agent 日志（round_3_evaluator.log）在输出最终 Markdown 复盘表格时触发 9m0s 打印超时（DEADLINE_EXCEEDED），导致终端汇总输出在首行表格即被截断；尽管 round_3_eval.json、experiments.md 与 submissions/round_3_ensemble.csv 已提前落盘未丢失，但 4 份轻量脚本与 9 组 8693 维 .npy 向量的核验融合本可在数十秒内完成，却因冗长串行交互逼近 9 分钟红线。",
+      "root_cause": "测评流程将代码审计、多模型指标复算、十余种融合求解器扫描、Sanity Check 与报告生成拆成大量串行回合逐步试探，缺乏一次性批处理评测脚本与先落盘后简报的执行纪律。",
+      "actionable_rule": "第 4 轮测评 Agent 必须采用“单次批处理评测脚本 + 并行文件读取”模式：一次并行读完本轮所有实验脚本与结果 JSON，用单一 Python 脚本一次性完成零泄漏检查、统一口径指标复算（含固定 exp005c 边界掩码）、严格折内非负融合对比、5 项 Sanity Check 及产物导出（总耗时控制在 2~3 分钟内），先完成 JSON/CSV/experiments.md 落盘再输出精炼摘要，杜绝触碰 9 分钟超时红线。"
+    },
+    {
+      "id": "L017",
+      "round": 4,
+      "source_agent": "experiment_exp016/exp017",
+      "category": "overfitting",
+      "problem": "第 4 轮主力 GBDT 完成 5-seed 无偏收敛后，离散 0.5 阈值准确率普遍出现“中间种子冲高、补齐第 5 种子回落”的反直觉现象，未达提案单模型 Acc 目标：exp016（5-seed CatBoost）在 1/2/4 种子 OOF Acc 曾达 0.81997 / 0.82032 / 0.82009（Deck G 达 0.72255），补齐第 5 种子后落定 0.818360（低于 >=0.8205 目标及 1-seed exp012 的 0.821120，Deck G 落至 0.71747），但连续校准指标大幅跃升（LogLoss 由 0.376172 降至 0.373654，Brier 创全赛单模型最低 0.121041）；exp017（5-seed LGBM+嵌套TE）在 2-seed 筛选时 T1_te_reg_L3 曾达 OOF Acc 0.818245（Deck G 0.71981），跑满 5-seed 后回落至 0.816634（与无 TE 的 exp015 持平、低于 >=0.8185 目标且 train_val_gap 升至 0.053261 逼近 0.055 红线），但其 OOF LogLoss 创全赛单模型最低 0.372803（较 exp015 降 -0.00348）、Fold Std 由 0.00813 降至 0.00635，最终成为融合核心（29.7% 权重）。",
+      "root_cause": "在 8693 行小样本上，0.5 固定阈值 Accuracy 对十余条边界样本的概率微小扰动极度敏感（存在 ±0.15~0.25pp 随机翻转噪声），2-seed 筛选仍会残留一定离散准确率乐观方差；同时，嵌套折内平滑 TE 注入 Leaf-wise LightGBM 后首先改善的是连续概率校准与折间稳定性并抬高叶节点拟合度（gap 仅余 0.00174 余量），而非单调转化为单模型固定 0.5 阈值 Acc 跃升。",
+      "actionable_rule": "后续调优与验收严禁仅凭单模型离散 0.5 阈值 Acc 否定特征或多种子收益，必须将连续概率指标（OOF LogLoss、Brier）与集成后净增益列为一等决策依据；严禁按 OOF Acc 事后挑拣中间种子子集（如截取 2-seed/4-seed）替代完整多种子平均；为 Leaf-wise LightGBM 叠加嵌套 TE 时须同步预留更宽正则余量（目标 gap <= 0.050），防止逼近 0.055 红线。"
+    },
+    {
+      "id": "L018",
+      "round": 4,
+      "source_agent": "evaluator",
+      "category": "ensemble",
+      "problem": "当 exp017（LightGBM）与 exp018（XGBoost）共享完全相同的 6 个嵌套折内 Target Encoding 键后，两者预测高度共线：全量 OOF Pearson 相关高达 0.99793（Deck G 达 0.99652，固定边界带 [0.35, 0.65] 高达 0.96381，预测分歧率仅 2.32%）。直接导致无正则 Simplex LogLoss 求解器将最强 5-seed 单模型 exp018（0.818935）与异构非树 exp019（MLP）的权重双双压至接近零；弱正则 Ridge(alpha=1.0, positive=True) 亦仅给 exp019 分配 1.77% 权重（max_weight_fold_std 飙至 0.1038，融合 Acc 仅 0.81905）。直到改用折内向均匀先验 L2 收缩的 Regularized Simplex LogLoss (reg=0.02，权重 31.4%/29.7%/26.4%/12.5%，max_weight_fold_std=0.0144)，才突破至 0.821351 / Deck G 0.725283（剔除 MLP 的 3-GBDT 消融仅 0.81997 / Deck G 0.72020，实证 MLP 贡献 +0.138pp Acc 与 +0.51pp Deck G）。",
+      "root_cause": "跨 GBDT 家族复用完全一致的高信息量连续目标编码特征会强烈同化边界带条件期望预测；而无正则单纯形或弱正则元学习器既对高共线树模型权重分配极度不稳定，又会按绝对 LogLoss 严厉惩罚校准略弱（0.3909 vs 0.373）的非树神经网络，丢弃其在边界带（r=0.649~0.713）与 Deck G Cryo（0.67111 历史单模型最高）上的正交纠错价值。",
+      "actionable_rule": "后续跨 GBDT 家族特征工程应避免让 LightGBM 与 XGBoost 共享完全相同的 TE 键集合，须设计差异化编码视角（如互补交互键、不同平滑/分箱粒度或仅一方使用嵌套 TE）以压低边界带共线性；在集成池同时包含高共线 GBDT 与校准度略弱的高异构非树模型时，元学习器必须标配折内向均匀先验收缩的 L2 正则非负单纯形或强正则非负 Ridge，并强制监控折间权重波动（max_weight_fold_std <= 0.03），避免无正则求解将异构家族权重归零。"
+    },
+    {
+      "id": "L019",
+      "round": 4,
+      "source_agent": "experiment_exp019",
+      "category": "model_tuning",
+      "problem": "exp019_nontree_mlp_calibrated_groupa 在 52.2s 内跑满全部 45 次拟合，却因硬编码的 deck_g_corr_vs_exp015 < 0.95 门禁在最后一步触发回退：加入第 5 个种子后该相关系数由 4-seed 的 0.94910 微增至 0.95065（仅超限 +0.00065），导致脚本丢弃第 5 种子并退回保存 4-seed（stage='retained_last_compliant'），错失了 5-seed 更优的 LogLoss（0.39049 vs 0.39089）、Fold Std（0.00462 vs 0.00582）、Deck G Acc（0.71747 vs 0.71708）与更贴近先验的 test_pos_rate（0.5076 vs 0.5127）。此外，尽管 exp019 较 exp014 跃升 +0.78pp（0.81410）并降 LogLoss -0.01586，其 OOF LogLoss（0.39089）仍高于 <=0.3860 目标，且 2-seed 筛选阶段 C2/C3 曾出现 test_pos_rate=0.5343/0.5331 的显著正类漂移（直到 4-seed 才收敛至 0.5127，导致仅看正类率触发的折内截距校准全程未启用）。",
+      "root_cause": "向 MLP 引入与 GBDT 同源的 4 维嵌套 TE 后，MLP 在 Deck G 上的预测天然向树模型收敛，而多种子方差缩减本就会微幅抬高无偏模型间相关度；将仅差 0.00065 的子群相关 < 0.95 设为“一票否决并截断种子”的硬门禁，反向惩罚了方差更低的 5-seed 结果（且 4-seed exp019 与本轮 GBDT 的 Deck G 相关本就已达 0.956~0.959，决定融合收益的是低至 0.649~0.713 的边界带相关性）。同时，高维 OHE+Spline ReLU MLP 在小样本上存在概率过自信，仅靠正类率触发的 1 参数截距对齐无法改善温度校准（Temperature Scaling）缺陷。",
+      "actionable_rule": "后续非树神经网络实验必须：(1) 将多样性硬门禁调整为“全局相关 < 0.980 且固定 exp005c 边界带相关 < 0.80”，严禁对易受多种子降噪触碰的子群相关性（如 deck_g_corr < 0.95）执行一票否决式种子截断；(2) 默认在每折 tr_idx 内部（基于内层 OOF，零折外泄漏）评估单参数 Temperature Scaling 或 Platt 校准（而非仅在 test_pos_rate 越界时才触发截距平移），以系统性压低 MLP 的 OOF LogLoss（目标 <= 0.382）并消除小种子阶段的正类率抖动。"
+    },
+    {
+      "id": "L020",
+      "round": 4,
+      "source_agent": "main",
+      "category": "infra",
+      "problem": "第 4 轮多 Agent 指令链路存在两处跨层级规范冲突与未量化描述：(1) round_4_brief.json 与 round_4_proposals.json 均明确要求将 exp016（CatBoost）内部安全 deadline 放宽至 240s（匹配 420s Worker 超时以防重演 L012 过早截断），但派发给实验 Worker 的通用 Prompt 第 6 条仍写死“Python 总运行时间控制在 150 秒内”，迫使 exp016 Worker 主动覆盖提案将回调压回 148s（实测 124.6s，遇轻微系统抖动即可能再次触发中途截断）；(2) round_4_brief.json 规划 exp019 跑 6-seed（<=50 fits），而 round_4_proposals.json 与通用 Prompt 统一封顶为 5-seed（45 fits），且提案对 exp019 折内校准触发条件使用了未量化的“mean(p_oof) 明显偏离先验”，迫使 Worker 在运行时临时自定 >0.01 阈值。",
+      "root_cause": "主控通用 Worker Prompt 模板、轮次 Brief 与科研 Proposal 之间缺乏一致性校验与单一事实源约束，且提案中部分条件分支未写明定量触发门槛，导致底层执行 Agent 在冲突指令间被迫自行裁量。",
+      "actionable_rule": "后续轮次派发并行任务前，主控与科研 Agent 必须对齐 brief、proposals 与 Worker Prompt 三处数值约束：(1) 显式区分“期望目标时长（如 <=150s）”与“脚本内部硬截断 deadline（如慢模型 CatBoost 为 240s，须远低于 420s Worker 强杀线）”，禁止通用 Prompt 覆盖专项放宽配置；(2) 提案内所有拟合数/种子数上限及自动校准/回退触发条件必须给出唯一、定量的数值阈值，消除执行期歧义。"
+    },
+    {
+      "id": "L021",
+      "round": 4,
+      "source_agent": "main/architecture",
+      "category": "meta_overfitting",
+      "problem": "4 轮多 Agent 自主迭代将单一固定切分 StratifiedGroupKFold(seed=42) 的 OOF Acc 从 0.81525 推高至 0.82135 (+0.00610)，但 Public LB 反由 0.80383 微降至 0.80243 (-0.00140，4277 人中差 6 人)。在 3 组全新盲测切分 (seed=101/202/303) 上复核发现：R4 特征与配置相对朴素 exp005c 的真实平均 Acc 收益缩水至 +0.00092，且 3 组新切分 LogLoss 全部劣于 exp005c。",
+      "root_cause": "单脚本零数据泄漏并不等于多轮流程零过拟合！主/科研/实验/测评 Agent 连续 4 轮在完全相同的唯一 5-Fold 切分 (seed=42) 上做了上百次特征/超参/权重择优，产生了典型的 CV Selection Overfitting（验证集选优元过拟合）。",
+      "actionable_rule": "多 Agent 自动化竞赛架构必须实行“双盲防元过拟合”：(1) 实验 Agent 评估改用 Repeated StratifiedGroupKFold（如 3x5=15 折）并要求 Acc 与 LogLoss 双双稳定改善；(2) 主 Agent 终审必须保留独立黑盒 Holdout 或全新未见过切分种子做最终验收；(3) 小样本表格（<1万行）坚持极简高信噪比特征与简单等权平均，避免复杂多轮堆叠。"
+    }
+  ]
+}

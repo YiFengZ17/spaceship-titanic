@@ -1,0 +1,17 @@
+=== ROLE: round4_research | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 4 轮算法改进调研与实验提案设计，并严格校验写入 [round_4_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_proposals.json)（未运行训练，未触碰任何共享文件）。
+
+### 核心诊断发现
+- **CatBoost vs LGBM 0.45pp 差距定位**：`exp012`（1-seed CatBoost）净胜 `exp015`（5-seed LGBM）的 39 个样本高度集中在 **Deck E (+21)**、**Deck G (+16)**、**Deck D (+10)** 与 **`child_5_12` (+10)**。
+- **物理/空间机制**：Deck E 上 `Europa+Cryo=True`（98.11%）与 `Mars+Cryo=True`（48.04%）分化达 50pp；Deck G 上 `CabinNum // 150` 呈现剧烈非单调波谷/波峰（bin 2 为 36.29% → bin 6 为 72.85% → bin 8 回落至 42.86%）。CatBoost 凭借内置 Ordered CTR 捕捉了 2~3 阶交互，而 `exp015`/`exp013` 缺失 `CabinRegion`、`HomePlanet_Destination` 与平滑交互目标统计。
+- **单列 5-Fold 折外 TE 验证**：6 个正交组合键（`Deck_HP_Cryo`、`Deck_Side_Cryo`、`HP_Dest_Cryo`、`Cab150_Side`、`Deck_Cab300`、`FineAge_Cryo`）在 Deck E 与 Deck G 上提供极强且互补的折外 LogLoss 增益。
+
+### 第 4 轮 4 个并行独立提案摘要（均严守 `SGKF(5, seed=42)`、线程 `<= 4`、总拟合 `<= 45`、耗时 `<= 150s`、5-Seed 与固定 `exp005c` 边界掩码）
+
+| Exp ID | 模型家族 | 核心改动与特征维度（精确核对） | 算力预算与容错 | 核心目标 |
+| :--- | :--- | :--- | :--- | :--- |
+| `exp016_catboost_5seed_groupa` | `catboost` | 零单种子网格扫描，沿用 32 维 GroupA + 10 类别视图，锁定 `R0/R2` 强正则平衡点（`depth=5, l2=22, rsm=0.78, rs=2.2, bt=0.88`）直跑 5-Seed | **25 fits** (~120–135s)，每完成 1 种子立即增量平均并原子 checkpoint（软 deadline 240s） | 消除 `exp012` 单种子回退偏差，将 OOF LogLoss 压至 `<= 0.3735`、`gap <= 0.048` |
+| `exp017_lgbm_nested_te_groupa` | `lightgbm` | 在 `exp015` 上补齐 `CabinRegion` + `HomePlanet_Destination`（`F0`: 33 维），并叠加 6 维严格**嵌套折内** `SGKF` 强平滑 TE（`m=25.0`，`F1`: 39 维） | **45 fits** (~42–50s)：Stage 1 2-seed 复合择优（30 fits）+ Stage 2 补齐 5-seed（15 fits，按种子 checkpoint） | 缩小与 CatBoost 差距至 `OOF Acc >= 0.8185`、`LL <= 0.3750`、`gap <= 0.055` |
+| `exp018_xgb_nested_te_groupa` | `xgboost` | 坚持 `grow_policy='depthwise'`、取消 `depth=4` 与 `r<=0.993` 门禁（L015）回归 `max_depth=5`；精简 3 维非单调消费特征 + `CabinRegion`（`X0`: 36 维）+ 6 维嵌套折内平滑 TE（`m=30.0`，`X1`: 42 维） | **45 fits** (~55–65s)：Stage 1 2-seed 复合择优（30 fits）+ Stage 2 补齐 5-seed（15 fits，按种子 checkpoint） | 修复校准与容量，`OOF Acc >= 0.8185`、`LL <= 0.3750`、`gap <= 0.055` |
+| `exp019_nontree_mlp_calibrated_groupa` | `mlp` | 释放 L2 至 `alpha ∈ {0.05, 0.08, 0.15}`、恢复 `max_iter=300`/`n_iter_no_change=20`，补齐 `CabinRegion` OHE（`V_pure`: 38 维）并对照 4 维强平滑嵌套 TE（`V_te4`: 42 维）；按需启用零额外拟合折内 1 参数 logit 截距对齐修复正类漂移 | **45 fits** (~90–115s，`threadpool_limits=1`)：Stage 1 2-seed 择优（30 fits）+ Stage 2 补齐 5-seed（15 fits，按种子 checkpoint） | 摆脱欠拟合，达到 `Acc >= 0.8130`、`LL <= 0.3860`、`gap ∈ [0.020, 0.045]`、`test_pos_rate ∈ [0.495, 0.518]` 且保持真异构 `r < 0.980` |

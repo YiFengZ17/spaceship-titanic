@@ -1,0 +1,19 @@
+=== ROLE: round2_main_verdict | MODEL: gemini-4-neon-high ===
+
+已完成第 2 轮独立验收，结论已写入 [round_2_verdict.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_verdict.json)。
+
+### 验收结论：**不予交付 (`deliver: false`)，进入 Round 3 闭环冲刺**
+
+- **当前已验证最佳单模型**：`exp007_catboost_oblivious`（OOF Acc `0.816979`，LogLoss `0.373676`，但 `train_val_gap = 0.058495 > 0.055` 未达过拟合门禁）
+- **当前已验证最佳融合**：Round 1 `In-Fold Non-Negative Ridge`（`005c+006+007+008`，OOF Acc `0.819395`，LogLoss `0.371344`，Deck G `0.715123`，文件 [round_1_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_1_ensemble.csv)，暂不复制为 `submissions/final_ensemble.csv`）
+
+### 未通过交付的核心依据
+1. **审计未全部通过**：[round_2_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_eval.json) 显示 `exp009_catboost_reg_groupctx` 与 `exp011_nontree_mlp_spline` 虽代码零泄漏，但因单脚本拟合次数膨胀均触发 420s 超时中断、零产物落盘（`leakage_audit.passed = false`），本轮仅 `exp010` 落盘。
+2. **合规模型池残缺且同质化**：`exp010`（OOF `0.814563`，gap `0.054412`）因 Stage 1 纯 min-LogLoss 回退丢弃新特征且改用 `lossguide`，与 `exp006` 相关度达 **`0.99848`**（Deck G `0.99765`）；纯合规池（`gap <= 0.055`：`006+008+010`）最高仅 `0.815254`，远低于 `0.8180` / `0.8195` 要求。
+3. **融合未超越 Round 1 且仍高度依赖超限模型**：Round 2 最佳非负融合 `All5Core (alpha=1.0)` 仅 `0.819050`（低于 R1 `0.819395`）；R1 胜出融合高达 `83.89%` 权重仍依赖两个过拟合超限模型（`exp005c` `35.72%` / gap `0.067986` + `exp007` `48.16%` / gap `0.058495`）。
+4. **重大突破已定位待回收**：`exp009` 超时前日志证实，强正则 CatBoost (`depth=5, l2=20, max_ctr=2`) + 3 个 X-only `GroupA` 特征（`GroupNumChildren`, `GroupHasAdult`, `FineAgeStage`）单模型即达 **OOF `0.82009`、gap `0.04285`、Deck G `0.72138` (+1.06pp)**，且 `exp011` 非树 MLP（`with_group_ctx` `0.81088`、gap `~0.030`、r `~0.973-0.976`）具备强异构多样性。
+
+### Round 3 主攻方向（严格执行 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) L007–L011）
+- **硬算力预算 + 阶段性 checkpoint**：每脚本控时 `<= 150s`（CatBoost `<= 45` 次、MLP `<= 30` 次、XGB/LGBM `<= 50` 次拟合），禁止全量 LOO/LOO2 循环。
+- **全家族推广 `GroupA` 并补齐 4 大家族合规模型**：极速回收 `CatBoost + GroupA`（`>= 0.8200`, gap `<= 0.050`）、升级 `LightGBM + GroupA`（`>= 0.8175`）、重构 `Depth-wise XGBoost + GroupA/消费结构`（禁用 `lossguide` 与单一 min-LogLoss 回退，r `<= 0.993`）、精简落盘 `Non-Tree MLP + GroupA`（修复重复 `log1p`，放宽全局相关度门槛至 `< 0.980`）。
+- **纯合规 4 家族非负融合冲刺 `0.821+`**，彻底剔除 `exp005c` 与超限 `exp007` 后完成最终交付。

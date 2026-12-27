@@ -1,0 +1,10 @@
+{
+  "round": 1,
+  "deliver": false,
+  "best_single_model": "exp007_catboost_oblivious",
+  "best_single_oof": 0.816979,
+  "best_ensemble_oof": 0.819395,
+  "final_submission": "",
+  "rationale": "独立逐项核验 5 条最终交付硬标准后，判定 Round 1 取得显著阶段性进展但尚未满足全部交付条件，应进入 Round 2 精修：(1) 零泄漏审计通过（exp006/exp007/exp008 及共享文件完整性全部 passed=true）；(2) 已覆盖 LightGBM/CatBoost/XGBoost 3 个模型家族且全部落盘合规 OOF/Test，但 exp008(XGBoost) 欠拟合（OOF=0.811918, LogLoss=0.381400）且与 exp006 相关性高达 0.9974，实际融合权重仅 0.0168；(3) 折内非负 Ridge 融合 OOF 达 0.819395（LogLoss=0.371344, Fold Std=0.005936），严格超越最佳单模型 exp007（0.816979, +0.002416）和基线 exp005c（0.815254, +0.004141）且 >= 0.8180，但单模型过拟合门禁未全面达标——最强单模型 exp007 的 train_val_gap=0.058495 超过 0.055 上限（+0.003495），且当前 0.819395 融合高度依赖高过拟合历史模型 exp005c（权重 35.72%，gap=0.067986，Public LB=0.80383），仅融合本轮 3 个新模型最高仅 0.816404（甚至低于单模型 exp007）；(4) 仅完成第 1 轮迭代且 0.819395 远未触及 0.822 免二轮阈值，lessons.json（L003-L006）暴露出明确的提分与降方差空间（Deck G & CryoSleep=True 单模型仅 0.651-0.659、缺乏真正非树模型家族）；(5) submissions/round_1_ensemble.csv 已存在并通过全部 5 项 Sanity Check，但因不交付暂不复制为 submissions/final_ensemble.csv。",
+  "next_round_focus": "Round 2 基于 L003-L006 聚焦四大主攻方向：(1) 针对 Earth/Deck G（尤其 CryoSleep=True, n=1350）开展严格 X-only（零标签接触）同组同伴上下文特征工程（GroupCryoRate/GroupMeanAge/GroupHasAdult/GroupHasSpender 等），并坚持固定基座先做控制变量消融再调正则（L005）；(2) 收紧 CatBoost 正则（如 depth=5, l2_leaf_reg=15-20, min_data_in_leaf=30-50, max_ctr_complexity=2），在保持/超越 OOF>=0.8170 与 LogLoss 优势下将 train_val_gap 严格压至 <=0.055（L004）；(3) 修复 XGBoost 过度正则与同质化问题（适度放宽至 max_depth=5, min_child_weight=8-12, gamma=0.05-0.15 并引入差异化特征视角），同步优化强正则 LightGBM，目标两者 OOF 分别达 >=0.8155 / >=0.8165、gap<=0.055 且跨模型相关度 <0.990（L003）；(4) 引入第 4 个真正非树模型家族（严格折内 fit 的 QuantileTransformer/StandardScaler + OneHotEncoder + SplineTransformer + MLPClassifier 或强正则 LogisticRegression，目标与 GBDT 相关度 <0.96），最终以严格折内非负融合实现“完全剔除高 Gap exp005c 后，仅凭全部 gap<=0.055 合规多家族模型稳定突破 0.820+”（L006）。"
+}

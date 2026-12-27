@@ -1,0 +1,18 @@
+=== ROLE: round1_main_verdict | MODEL: gemini-4-neon-high ===
+
+### Round 1 独立验收结论：**不交付（`"deliver": false`），进入 Round 2 迭代**
+
+验收结果已写入 [round_1_verdict.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_verdict.json)（暂不生成 `submissions/final_ensemble.csv`）。
+
+#### 5 项交付硬标准核验摘要
+1. **零数据泄漏审计**：**通过** — [round_1_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_eval.json) 显示 `exp006` / `exp007` / `exp008` 及共享文件完整性全部 `passed=true`。
+2. **>= 3 个不同模型家族有效 OOF**：**数量达标，但多样性不均衡** — 已覆盖 LightGBM / CatBoost / XGBoost，但 `exp008` (XGBoost) 欠拟合（OOF `0.811918`, LogLoss `0.381400`）且与 `exp006` 相关性高达 `0.9974`，融合权重仅 `0.0168`。
+3. **融合分数与过拟合控制**：**分数达标，过拟合与依赖结构未完全达标** — 折内非负 Ridge 融合 OOF 达 **`0.819395`**（LogLoss `0.371344`, Fold Std `0.005936`），严格超越最佳单模型 `exp007`（`0.816979`, `+0.002416`）与基线 `exp005c`（`0.815254`, `+0.004141`）且 `>= 0.8180`；但最强单模型 `exp007` 的 `train_val_gap = 0.058495` 超出 `<= 0.055` 门禁，且融合仍高度依赖高过拟合历史基线 `exp005c`（权重 `35.72%`, `gap = 0.067986`），仅融合本轮 3 新模型最高仅 `0.816404`。
+4. **至少 2 轮有效迭代沉淀**：**未满足** — 当前仅完成第 1 轮且 `0.819395 < 0.822`，[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json)（`L003`–`L006`）已定位明确可挖掘空间。
+5. **Sanity Check**：[round_1_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_1_ensemble.csv) 已通过全部 5 项检查，作为 Round 1 阶段性基线保留。
+
+#### Round 2 主攻方向
+- **Earth/Deck G 组上下文特征 + 控制变量消融（L005）**：针对 `Deck G & CryoSleep=True`（n=1350，单模型 `0.651–0.659`）构造严格 X-only 组内上下文特征（`GroupCryoRate` / `GroupMeanAge` / `GroupHasAdult` / `GroupHasSpender` 等），先固定基座验证净收益再调正则。
+- **CatBoost 过拟合收口（L004）**：收紧容量与叶节点正则（`depth=5`, `l2_leaf_reg=15~20`, `min_data_in_leaf=30~50`, `max_ctr_complexity=2`），在保持/超越 `0.8170` 下将 `train_val_gap` 严格压至 `<= 0.055`。
+- **修复 XGBoost 与 LightGBM 同质/欠拟合（L003）**：放宽 XGBoost 过度叠加正则并引入差异化特征视角，同步解耦 LGBM 调参，将跨模型相关性压至 `< 0.990`。
+- **引入真正非树第 4 家族 + 去 `exp005c` 依赖融合（L003/L006）**：加入严格折内 fit 的 `MLPClassifier` / `Spline + LogReg`（目标与 GBDT 相关性 `< 0.96`），确保剔除高 Gap `exp005c` 后仅凭全部 `gap <= 0.055` 合规多家族模型即可经折内非负融合稳定突破 `0.820+`。

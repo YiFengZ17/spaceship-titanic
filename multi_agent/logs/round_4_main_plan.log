@@ -1,0 +1,8 @@
+=== ROLE: round4_main_plan | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 4 轮迭代全局规划并写入 [round_4_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_brief.json)（已校验 JSON 合法性，未修改任何模型代码）。
+
+本轮核心规划摘要（针对 [round_3_verdict.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_verdict.json) 暴露的唯一交付阻塞项及 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) `L012–L016`）：
+1. **D1（CatBoost 5-Seed 无偏收敛）**：零冗余扫描专用 5-Seed 强正则 CatBoost + GroupA（`exp016`，`<=25 fits` + 按种子增量原子 checkpoint），彻底消除 `exp012` 单种子回退偏差并将 LogLoss 压至 `<=0.3735`。
+2. **D2（嵌套折内平滑 TE + CabinRegion 补强非 CatBoost GBDT）**：在每折 `tr_idx` 内严格通过内层 `StratifiedGroupKFold` 计算平滑 Target Encoding 并补齐 `CabinRegion`，并行升级 LightGBM（`exp017`）与 Depth-wise `max_depth=5` XGBoost（`exp018`），拉近与 CatBoost 差距（目标 `>=0.8185` / `LL<=0.3750`）。
+3. **D3（非树 MLP 容量与校准修复）**：下调 `alpha` 至 `{0.03, 0.08, 0.15}`、恢复 `max_iter=300` 与 `n_iter_no_change=20`，跑满 6-seed 收敛（`exp019`），将 `train_val_gap` 拉回 `[0.020, 0.045]`、`OOF Acc >= 0.8130`、`test_pos_rate in [0.495, 0.518]`，并强制全员统一使用 `exp005c` 固定 `[0.35, 0.65]` 边界掩码与高效单次批处理测评，冲刺纯合规 4 家族折内非负融合全面超越全部单模型（`>=0.8220`）并交付 `submissions/final_ensemble.csv`。

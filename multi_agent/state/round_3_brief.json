@@ -1,0 +1,165 @@
+{
+  "round": 3,
+  "objective": "基于 Round 2 测评与终审结论（round_2_eval.json / round_2_verdict.json）及 lessons.json (L007-L011)，在统一 5-Fold StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42, groups=Group) 尺子上以“<=150s 硬算力预算 + 阶段性 checkpoint 落盘 + GroupA 全家族推广”在单轮内完成最终交付闭环：(1) 极速回收并稳固 Round 2 已在日志中验证的强正则 CatBoost + GroupA 突破（S1_plus_GroupA: OOF~0.8201, gap~0.0429, Deck G~0.7214），补齐合规 CatBoost 主力；(2) 按 L008/L009 重构真正去同质化的 Depth-wise XGBoost（禁用 lossguide，锁定 GroupA + 非单调消费结构/折内频次 + 强列采样 + 复合特征选择），消除对 exp006 的 0.9985 克隆问题；(3) 按 L007/L011 精简修复并落盘非树第 4 家族 MLP（加入 GroupA、修复 OtherTotalSpendLog 重复 log1p、放宽全局相关度门槛至 r<0.980 并监控边界带/Deck G r<0.95）；(4) 彻底剔除过拟合超限的历史模型 exp005c (gap=0.0680) 与 exp007 (gap=0.0585)，仅凭 4 个完全合规（train_val_gap <= 0.055）模型家族（CatBoost exp012 + Depth-wise XGBoost exp013 + Non-Tree MLP exp014 + 合规 LightGBM exp006）经严格折内非负融合，实现 OOF Accuracy 严格超越所有单模型且冲刺 >= 0.8210（远超 0.8180 验收线与 R1 最佳 0.81940），生成通过全部 5 项 Sanity Check 的 submissions/final_ensemble.csv。",
+  "context_summary": {
+    "verified_compliant_pool_so_far": {
+      "exp006_lgbm_reg_spatial": {
+        "round": 1,
+        "model_family": "lightgbm",
+        "oof_acc": 0.814563,
+        "oof_logloss": 0.377831,
+        "train_val_gap": 0.04889,
+        "deck_g_acc": 0.710825,
+        "overfitting_gate_passed": true,
+        "status": "已落盘并验证零泄漏，保留作为合规 LightGBM 家族成员"
+      },
+      "exp008_xgboost_depthwise_logspend": {
+        "round": 1,
+        "model_family": "xgboost",
+        "oof_acc": 0.811918,
+        "oof_logloss": 0.3814,
+        "train_val_gap": 0.041039,
+        "overfitting_gate_passed": true,
+        "status": "已落盘但欠拟合且与 exp006 r=0.9974，将被本轮 exp013 替代"
+      },
+      "exp010_xgboost_diverse_groupctx": {
+        "round": 2,
+        "model_family": "xgboost",
+        "oof_acc": 0.814563,
+        "oof_logloss": 0.377917,
+        "train_val_gap": 0.054412,
+        "deck_g_acc": 0.709652,
+        "overfitting_gate_passed": true,
+        "status": "已落盘但因纯 min-LogLoss 回退至 29 维 B0 且使用 lossguide，与 exp006 r=0.99848，将被本轮 exp013 替代"
+      }
+    },
+    "non_compliant_references_to_exclude_from_final_pool": {
+      "exp005c_plus_spend_ratio": {
+        "oof_acc": 0.815254,
+        "train_val_gap": 0.067986,
+        "public_lb": 0.80383,
+        "reason": "过拟合超限 (>0.055)，最终纯合规融合必须完全剔除"
+      },
+      "exp007_catboost_oblivious": {
+        "oof_acc": 0.816979,
+        "oof_logloss": 0.373676,
+        "train_val_gap": 0.058495,
+        "reason": "过拟合超限 (+0.00350)，将被本轮合规 exp012 全面超越并替代"
+      },
+      "round_1_ensemble_standing_best": {
+        "oof_acc": 0.819395,
+        "oof_logloss": 0.371344,
+        "fold_std": 0.005936,
+        "deck_g_acc": 0.715123,
+        "submission_path": "submissions/round_1_ensemble.csv",
+        "limitation": "83.89% 权重压在超限模型 exp005c (35.72%) 与 exp007 (48.16%) 上；本轮目标以纯合规池全面超越"
+      }
+    },
+    "round_2_validated_breakthroughs_to_harvest": {
+      "exp009_groupa_signal": "强正则 CatBoost (depth=5, l2=20, max_ctr=2) 仅新增 3 个 X-only GroupA 特征 (GroupNumChildren, GroupHasAdult, FineAgeStage) 即令 OOF Acc 跃升至 0.82009 (+0.38pp), LogLoss 降至 0.37440, train_val_gap 骤降至 0.04285, Deck G 暴涨 +1.06pp 至 0.72138, Deck G Cryo 暴涨 +1.78pp 至 0.67333；GroupB 留一法特征打包引入反而稀释收益。",
+      "exp010_b2c_signal": "XGBoost Stage 1 的 B2c_core_ctx_freq（消费结构占比/熵 + 同组上下文 + 折内频次）未调参前即达 OOF Acc 0.816634、Deck G 0.715123、边界带 0.566492、gap 0.05254，仅因纯 min-LogLoss 选择器被误弃。",
+      "exp011_mlp_signal": "非树 MLP 加入组上下文后 OOF Acc 由 0.80674 升至 0.81088 (+0.41pp)、Deck G 升至 0.70457 (+0.39pp)，gap 约 0.030，与 GBDT 相关度约 0.973~0.976，具有真实光滑边界异构性。"
+    },
+    "active_lessons_enforced": [
+      "L000: 全模型及 BLAS/OpenMP 线程严格 <= 4",
+      "L001: 仅 100% 确定性填补，特征精简正交",
+      "L002/L004: 单模型 train_val_gap <= 0.055 硬红线并自动输出 overfitting_gate_passed",
+      "L006: 仅折内非负融合，剔除 exp005c/exp007 后纯合规池须显著突破 0.819+",
+      "L007: 单脚本硬时长预算 <= 150s（CatBoost <= 45 fits、XGBoost <= 55 fits、MLP <= 35 fits），禁用 LOO/LOO2 循环，每阶段完成即刻 checkpoint 落盘",
+      "L008: 禁止单一 min(oof_logloss) 自动特征回退，采用面向 OOF Acc + Deck G + LogLoss 容差的复合选择规则",
+      "L009: XGBoost 禁用 lossguide，强制 depthwise (max_depth=4~5) + GroupA + 非单调消费结构 + 强列采样 (colsample_bytree=0.45~0.55)，目标 r_vs_exp006 <= 0.993",
+      "L010: 将已验证 GroupA 3 特征 (GroupNumChildren, GroupHasAdult, FineAgeStage) 推广至本轮全部 3 个实验，禁止默认打包 GroupB",
+      "L011: 非树 MLP 全局相关度约束调整为 r < 0.980（监控边界带/Deck G r < 0.95），禁止淘汰高精度 MLP 退回弱线性模型，修复重复 log1p 缺陷"
+    ],
+    "environment": {
+      "python": "/home/yifeng/miniconda3/envs/kaggle/bin/python",
+      "installed_packages": {
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "xgboost": "3.2.0",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.17.1"
+      },
+      "unavailable_packages": [
+        "optuna",
+        "torch"
+      ]
+    }
+  },
+  "focus_directions": [
+    {
+      "id": "D1_catboost_reg_groupa",
+      "suggested_exp_id": "exp012_catboost_reg_groupa",
+      "model_family": "catboost",
+      "title": "极速回收强正则 CatBoost + GroupA 突破（<=45 次拟合 + 阶段性落盘）",
+      "rationale": "直接回收 Round 2 exp009 超时前已验证的 S1_plus_GroupA 重大突破（单模型 OOF 0.82009 / gap 0.04285 / Deck G 0.72138），彻底替代超限的 exp007 (gap=0.05850)，奠定纯合规多家族融合的绝对主干。",
+      "key_ideas": [
+        "遵循 L010 直接锁定已验证的 32 维特征视图：Round 1 CatBoost 29 维基座 + 3 个严格 X-only 的 GroupA 特征（GroupNumChildren, GroupHasAdult, FineAgeStage，按 Group 在 train/test 各自内部独立计算，先断言 train/test Group 零交集）；严禁默认打包引入会拉高 LogLoss 的 GroupB 留一法特征，也严禁编写任何 LOO/LOO2 特征裁剪循环。",
+        "严格执行 L007 算力预算（总拟合次数 <= 45 次，目标总耗时 60~110s，严禁超过 150s）：Stage 0（5 fits，1-seed）先复现已验证配置（depth=5, l2_leaf_reg=20, min_data_in_leaf=35, max_ctr_complexity=2, random_strength=2.0, rsm=0.8, iterations=2500, learning_rate=0.03, early_stopping_rounds=120）并立即做首次 checkpoint 落盘（OOF/Test/JSON）；Stage 1（15 fits = 3 组精简正则 × 1-seed × 5 折）仅扫描 l2_leaf_reg in {18, 22, 26}（对比 min_data_in_leaf=35~45）择优并更新 checkpoint；Stage 2（25 fits = 5-seed × 5 折）对最优合规配置做 5-seed 平均并覆盖最终落盘。",
+        "自动合规门控（L004）：脚本强制校验 train_val_gap <= 0.055（overfitting_gate_passed=True）；若某候选超限自动淘汰。验收目标：单模型 OOF Acc >= 0.8200、OOF LogLoss <= 0.3740、train_val_gap <= 0.050、Deck G Acc >= 0.7200、Deck G Cryo Acc >= 0.6700。"
+      ]
+    },
+    {
+      "id": "D2_xgboost_depthwise_groupa",
+      "suggested_exp_id": "exp013_xgboost_depthwise_groupa",
+      "model_family": "xgboost",
+      "title": "去同质化 Depth-wise XGBoost + GroupA 与非单调消费结构（<=55 次拟合）",
+      "rationale": "直接根治 L008 与 L009（Round 2 exp010 因单一 min-LogLoss 回退丢弃了 0.81663 的 B2c 特征且选用 lossguide，导致与 exp006 相关度高达 0.99848）。通过强制 depthwise 树几何、强列采样与差异化消费/频次表征叠加 GroupA，打造高精度且真正去同质化的第二核心 GBDT 家族。",
+      "key_ideas": [
+        "遵循 L009 强制禁用 grow_policy='lossguide'，全面限定 grow_policy='depthwise'（max_depth in {4, 5}），配合强特征子采样（colsample_bytree=0.45~0.55, colsample_bynode=0.60~0.70）、subsample=0.75~0.85、min_child_weight=8~12、gamma=0.05~0.12、reg_alpha=0.2~0.8、reg_lambda=5.0~10.0 及差异化类别分裂（max_cat_to_onehot=4 或折内低基数 OHE），从分裂几何上与 leaf-wise LightGBM (exp006) 和 oblivious CatBoost (exp012) 拉开分歧。",
+        "遵循 L010 与 L008 锁定 GroupA + 非单调消费结构表征并采用复合选择规则：Stage 1 仅对比 <= 3 组紧凑特征视图（1-seed × 5 折 = 15 fits）：(A) Base29 + GroupA (32 维)、(B) Base29 + GroupA + 非单调消费结构（单品类占比 RoomServiceRatio/SpaRatio/VRDeckRatio/FoodCourtRatio/ShoppingMallRatio + SpendEntropy/MaxSpendShare）、(C) 视图 B + 严格折内 fit 的高信号类别/空间频次编码。严禁以单一 min(oof_logloss) 自动退回旧基座；在满足 train_val_gap <= 0.055 下，若新视图带来 OOF Acc >= +0.0015 且 Deck G 正向提升则允许 delta_logloss <= +0.0015 并保留，Stage 1 结束即刻 checkpoint 落盘。",
+        "严格执行 L007 算力预算（总拟合次数 <= 55 次，目标总耗时 <= 120s）：Stage 1（15 fits）特征定型 + checkpoint -> Stage 2（15 fits = 3 组 depthwise/colsample 配置 × 1-seed × 5 折）超参精修 + checkpoint -> Stage 3（25 fits = 5-seed × 5 折）最终平均落盘。验收目标：OOF Acc >= 0.8165（冲刺 >= 0.8180）、OOF LogLoss <= 0.3765、train_val_gap <= 0.055、Deck G Acc >= 0.7150、与 exp006 的 Pearson r <= 0.993。"
+      ]
+    },
+    {
+      "id": "D3_nontree_mlp_groupa",
+      "suggested_exp_id": "exp014_nontree_mlp_groupa",
+      "model_family": "mlp_neural_net",
+      "title": "精简修复版非树第 4 家族 MLP + GroupA（<=35 次拟合 + 修复筛选与 log1p 缺陷）",
+      "rationale": "直接根治 L007、L008、L011（Round 2 exp011 因 160 次串行 CPU MLP 拟合超时、硬编码 r<0.96 门禁会误杀高精度 MLP 转选弱线性模型、纯 min-LogLoss 弃用增益 +0.41pp 的组上下文以及 OtherTotalSpendLog 重复 log1p）。快速稳定交付低过拟合、光滑决策边界的第 4 模型家族，专门压低 0.35-0.65 边界带与 Deck G 方差。",
+      "key_ideas": [
+        "修复 L011 预处理缺陷并升级 GroupA（L010）：严格在各折 tr_idx 内 fit 预处理管线（中位数填补 + 缺失标志、仅对原始尺度非负消费列执行单次 log1p，绝不对已对数衍生列二次 log1p、QuantileTransformer(output_distribution='normal')、对 CabinNum/GroupNum/Age 使用 SplineTransformer(n_knots=6, degree=3)、类别与 Deck_Side/HomePlanet_Destination/FineAgeStage 做 OneHotEncoder(handle_unknown='ignore')）。优先纳入已验证高信噪比 GroupA（GroupNumChildren, GroupHasAdult, FineAgeStage），Stage 1 仅做 2 组紧凑对比（纯 GroupA vs GroupA + 极简无冗余 X-only 组标志，共 2 × 1-seed × 5 折 = 10 fits），采用 L008 复合规则选择并立即 checkpoint 落盘。",
+        "修复 L011 多样性门禁并严控总拟合预算（L007，总 CPU MLP 拟合 <= 35 次，目标总耗时 <= 120s）：将与 GBDT 的全局 Pearson 相关度门禁修正为 r < 0.980，并额外统计输出 0.35-0.65 边界带与 Deck G 子集相关度（目标 < 0.95）；严禁因过严全局相关度门槛而淘汰 OOF Acc >= 0.808 的 MLP 改选 OOF < 0.80 的 Spline-LogReg（可跑 1 次快速 5 折 Spline-LogReg 仅作日志对照，约 2 秒）。Stage 2 仅比较 2 组强正则架构/alpha（2 × 1-seed × 5 折 = 10 fits，如 (128,64)/alpha=0.6 vs (96,48)/alpha=0.35，early_stopping=True, validation_fraction=0.12, n_iter_no_change=15, max_iter=150）更新 checkpoint；Stage 3 增补 3 个新 seed 构成 4-seed 集成（15 fits，总计 35 fits）最终落盘。",
+        "强制线程保护与达标标准：脚本首行导入 numpy/sklearn 前必须显式设置 OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=4。验收目标：单模型 OOF Acc >= 0.8110（冲刺 >= 0.8130）、OOF LogLoss <= 0.3950、train_val_gap <= 0.040（<= 0.055）、与全部 GBDT 全局 Pearson r < 0.980 且边界带/Deck G r < 0.95。"
+      ]
+    }
+  ],
+  "constraints": {
+    "cv_and_leakage": [
+      "必须严格沿用与 src/cv_framework.py 完全一致的 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)，按 PassengerId 前缀 Group 分组，每折强制校验 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。",
+      "零目标泄漏：严禁在折外或全局触碰标签列 Transported；严禁任何全表 Target Encoding、全表特征选择或折外早停。",
+      "X-only 同组特征边界：GroupA（GroupNumChildren, GroupHasAdult, FineAgeStage）及任何同组特征仅允许使用特征列 X，先断言 train/test Group 零交集后在 train 与 test 各自内部独立聚合，严禁拼接 train+test 计算任何分布或聚合统计量。",
+      "有状态变换严格折内 fit：QuantileTransformer、RobustScaler、SplineTransformer、OneHotEncoder、SimpleImputer、频次编码及集成元学习器必须 100% 仅在 tr_idx 上 fit 再 transform va_idx 与 test。",
+      "缺失值填补坚守 L001：仅调用 src/features.py 的 100% 确定性零冲突规则（apply_logic_impute=True）；MLP 数值空值仅在折内按训练集统计量填补。"
+    ],
+    "compute_runtime_and_threading": [
+      "严格遵守 L000（线程 <= 4）：CatBoost 设置 thread_count=4；XGBoost 设置 n_jobs=4 / nthread=4；LightGBM 设置 n_jobs=4 / num_threads=4；所有脚本（尤其是 MLP/sklearn）必须在导入 numpy/scipy/sklearn 之前于文件顶部显式设置 OMP_NUM_THREADS=4、OPENBLAS_NUM_THREADS=4、MKL_NUM_THREADS=4、NUMEXPR_NUM_THREADS=4，绝对禁止任何 -1 参数。",
+      "严格遵守 L007（硬算力与时长预算，杜绝 420s 超时）：单脚本目标总运行时间 <= 150s（为 420s 超时留足 2.5 倍以上安全余量）；硬性拟合上限：exp012 (CatBoost) <= 45 fits、exp013 (XGBoost) <= 55 fits、exp014 (CPU MLP) <= 35 fits；禁止编写全量 LOO/LOO2 循环或多阶段大网格搜索。",
+      "强制阶段性 Checkpoint 落盘（L007）：每个实验脚本在完成 Stage 0/Stage 1 首个合规模型后必须立即写入 outputs/<exp_id>_{oof,test}.npy 与 multi_agent/state/round_3_<exp_id>_result.json，后续阶段每次取得更优合规模型时原子覆盖更新，确保任何意外中断都不会损失已验证成果。",
+      "仅使用 kaggle conda 环境现有包（lightgbm, catboost, xgboost, scikit-learn, scipy, numpy, pandas），禁止导入 optuna 或 torch。"
+    ],
+    "file_isolation_and_artifacts": [
+      "严格文件隔离：3 个并行实验 Agent 仅可新建各自专属脚本 src/exp012_catboost_reg_groupa.py、src/exp013_xgboost_depthwise_groupa.py、src/exp014_nontree_mlp_groupa.py，严禁覆盖 exp000~exp011，严禁修改 src/cv_framework.py、src/features.py、experiments.md、multi_agent/lessons.json 或其他实验脚本。",
+      "标准产物落盘：每个实验输出 outputs/<exp_id>_oof.npy（8693 长度 1D 概率，无 NaN/Inf，值域 [0,1]）、outputs/<exp_id>_test.npy（4277 长度 1D 概率，无 NaN/Inf，值域 [0,1]）以及 multi_agent/state/round_3_<exp_id>_result.json。",
+      "结果 JSON 强制字段：exp_id、model_family、train_acc、oof_acc、oof_logloss、fold_mean、fold_std、fold_scores、train_val_gap、overfitting_gate_passed (= train_val_gap <= 0.055)、deck_g_acc、deck_g_cryo_acc、boundary_035_065_acc、test_pos_rate、runtime_seconds、total_fits、ablation_summary（含特征/正则对比），以及与 exp006（若存在）的全局/边界带/Deck G Pearson 相关度。"
+    ],
+    "ensemble_rules": [
+      "遵循 L006：测评 Agent 执行融合时，所有权重必须在 5-Fold 折内严格拟合且强制非负约束（Non-Negative Ridge positive=True、Simplex w>=0 & sum(w)=1、或 Logit 空间非负 L2），直接淘汰任何负权重、明显截距偏移或 test_pos_rate 偏离 [0.49, 0.52] 的方案。",
+      "最终交付融合必须构建于完全剔除 exp005c (gap=0.0680) 与 exp007 (gap=0.0585) 的纯合规多家族池（train_val_gap <= 0.055）：核心池为 exp012 (CatBoost) + exp013 (Depth-wise XGBoost) + exp014 (Non-Tree MLP) + exp006 (合规 LightGBM)，可同步对比是否剔除共线历史模型 exp008/exp010 以确保最高泛化稳健性。"
+    ]
+  },
+  "acceptance_criteria": {
+    "round_3_gate": [
+      "100% 完成落盘与零泄漏审计：exp012、exp013、exp014 全部在 <= 150s 目标窗口内完整结束并落盘有效 OOF/Test/JSON（零超时），100% 通过测评 Agent 独立零泄漏、线程 <= 4 与共享文件未改动审计。",
+      "4 家族全合规过拟合门禁（L004）：exp012 (CatBoost)、exp013 (XGBoost)、exp014 (MLP) 全部满足 train_val_gap <= 0.055（overfitting_gate_passed=true），连同已验证合规的 exp006 (LightGBM, gap=0.04889) 形成 4 个不同模型家族的全合规基模型池。",
+      "单模型能力与真多样性全面达标：exp012 (CatBoost+GroupA) OOF Acc >= 0.8200、gap <= 0.050、Deck G >= 0.7200；exp013 (Depth-wise XGBoost+GroupA) OOF Acc >= 0.8165、gap <= 0.055、与 exp006 的 Pearson r <= 0.993；exp014 (Non-Tree MLP+GroupA) OOF Acc >= 0.8110、gap <= 0.040、与全部 GBDT 全局 Pearson r < 0.980 且边界带/Deck G 子集 r < 0.95。",
+      "纯合规多家族融合实现决胜突破（L006）：在完全剔除 exp005c 与 exp007 的纯合规模型池上，经严格折内非负融合后，OOF Accuracy 严格超越全部单模型（含 exp012）且 >= 0.8205（冲刺 >= 0.8215，全面超越 Round 1 最佳 0.81940 与 0.8180 硬验收线），同时 OOF LogLoss <= 0.3710 且 Fold Std <= 0.0060（或显著优于单模型），Deck G Acc >= 0.7220。"
+    ],
+    "final_delivery_gate": [
+      "至少具备 3 个（本轮交付 4 个）不同模型家族的全合规单模型并各自落盘 outputs/<exp_id>_{oof,test}.npy。",
+      "测评 Agent 独立验证零数据泄漏，且入围最终融合的全部单模型 Train-Val 过拟合落差均 <= 0.055（明显优于 exp005c 的 0.068）。",
+      "最终融合（严格折内非负 Ensemble/Blending）OOF Accuracy 严格超越所有单模型且 >= 0.8180（Round 3 达标线 >= 0.8205），同时提升概率校准（LogLoss）或降低折间方差。",
+      "生成并通过全部 5 项 Sanity Check（行数 4277、列名匹配、PassengerId 顺序完全一致、零 NaN、Transported 为 bool 且预测正类比例落在 [0.49, 0.52] 合理区间）的最终可提交文件 submissions/final_ensemble.csv。"
+    ]
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "round": 4,
+  "objective": "基于 Round 3 测评与终审结论（round_3_eval.json / round_3_verdict.json）及 lessons.json (L000-L016)，在统一 5-Fold StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42, groups=Group) 尺子上攻克最终交付的唯一阻塞项（硬标准 3：融合 OOF Accuracy 须严格超越所有单模型），一轮完成最终收口交付 submissions/final_ensemble.csv：(1) 以零冗余扫描、按种子增量 checkpoint 的专用 5-Seed 强正则 CatBoost + GroupA 消除 exp012 单种子回退方差，将 OOF LogLoss 从 0.37617 压至 <= 0.3735，建立无偏多种子标杆；(2) 通过严格嵌套折内（inner StratifiedGroupKFold）平滑 Target Encoding + CabinRegion，把 CatBoost 的在线 Ordered CTR 优势无泄漏地迁移至 LightGBM 与 Depth-wise XGBoost (max_depth=5)，将非 CatBoost GBDT 推升至 0.8185~0.8200+、LogLoss <= 0.3750，彻底弥合 0.45~0.58pp 家族实力鸿沟；(3) 释放非树第 4 家族 MLP 容量与迭代步数（下调 L2 alpha 至 0.03~0.15、恢复 max_iter=300、5~6 seeds 收敛），修复欠拟合 (0.80628/gap 0.0133) 与正类漂移 (0.5254)，推升至 OOF Acc >= 0.8130、LogLoss <= 0.3860，使真非树异构性在全池非负求解中获得有效权重；(4) 测评 Agent 以单次批处理脚本高效完成纯合规（全员 >= 5 seeds 且 train_val_gap <= 0.055，彻底剔除 exp005c/exp007）多家族严格折内非负融合，确保融合 OOF Accuracy 严格超越全部单模型（同时超越新 5-seed CatBoost 与历史 1-seed exp012 的 0.821120，目标 >= 0.8220）且 OOF LogLoss <= 0.3710，通过全部 5 项 Sanity Check 后交付 submissions/final_ensemble.csv。",
+  "context_summary": {
+    "round_3_milestone_and_sole_blocker": {
+      "passed_hard_gates": [
+        "零泄漏审计全员通过（exp012/013/014/015 及共享文件完整性全部 passed=true，无 420s 强杀）",
+        "已建成 4 个完全合规（train_val_gap <= 0.055）不同模型家族池与真实异构相关性（CatBoost vs LGBM 全局 r=0.9895 / 边界带 r=0.8304；MLP vs GBDT 全局 r=0.9634~0.9676 / Deck G r=0.9112~0.9320 / 边界带 r=0.5719~0.6566）",
+        "纯合规融合 submissions/round_3_ensemble.csv（OOF Acc 0.819855, LL 0.373790, Fold Std 0.005252, Deck G 0.723720, Deck G Cryo 0.676296）全面超越 round_1_ensemble（0.819395）且通过全部 5 项 Sanity Check"
+      ],
+      "blocking_hard_gate": "硬标准 3 未满足：round_3_ensemble (0.819855) 及所有严格折内非负融合（最高 Accuracy-Softmax 0.820775）均未能在主指标全局 0.5 阈值 OOF Accuracy 上严格超越 1-seed exp012 (0.821120)。",
+      "root_causes": [
+        "L012: exp012 在 Stage 2 触碰 144s 预算上限（30/40 fits）丢弃中间种子并退回 1-seed ([42]) R2，叠加 4 选 1 外层 OOF 乐观偏差（Acc 0.821120 但 LogLoss 偏高 0.376172），与 4~5 种子收敛的 exp013/014/015 基准不对等。",
+        "L015: LightGBM (exp015: 0.816634) 与 depth=4 XGBoost (exp013: 0.815369, LL 0.379755) 缺失 CabinRegion 及高阶类别平滑目标统计，落后 CatBoost 0.45~0.58pp，导致 Brier/Ridge 融合被拉低。",
+        "L014: MLP (exp014) 因 alpha=0.60 与 max_iter=150 严重欠拟合（Acc 0.806281, LL 0.406749, gap 0.013258, test_pos_rate 0.5254 > 0.52），尽管 4.8% 权重即创纯合规最低 LL 0.373134，在全池求解中仍被归零。"
+      ]
+    },
+    "verified_compliant_pool_so_far": {
+      "exp012_catboost_reg_groupa": {
+        "round": 3,
+        "model_family": "catboost",
+        "seeds": 1,
+        "stage": "budget_fallback",
+        "oof_acc": 0.82112,
+        "oof_logloss": 0.376172,
+        "train_val_gap": 0.038221,
+        "fold_std": 0.00449,
+        "deck_g_acc": 0.722157,
+        "status": "1-seed 回退基准；本轮由 5-seed exp016 升级替代，最终融合须严格超越其 0.821120"
+      },
+      "exp015_lgbm_reg_groupa": {
+        "round": 3,
+        "model_family": "lightgbm",
+        "seeds": 5,
+        "oof_acc": 0.816634,
+        "oof_logloss": 0.376285,
+        "train_val_gap": 0.051219,
+        "fold_std": 0.008125,
+        "deck_g_acc": 0.715905,
+        "status": "当前最强合规 LightGBM；本轮通过嵌套折内平滑 TE + CabinRegion 进一步升级"
+      },
+      "exp013_xgboost_depthwise_groupa": {
+        "round": 3,
+        "model_family": "xgboost",
+        "seeds": 5,
+        "oof_acc": 0.815369,
+        "oof_logloss": 0.379755,
+        "train_val_gap": 0.044001,
+        "fold_std": 0.007171,
+        "deck_g_acc": 0.715514,
+        "status": "depth=4 校准偏弱；本轮回归 depth=5 并叠加嵌套折内平滑 TE + CabinRegion 升级"
+      },
+      "exp014_nontree_mlp_groupa": {
+        "round": 3,
+        "model_family": "mlp",
+        "seeds": 4,
+        "oof_acc": 0.806281,
+        "oof_logloss": 0.406749,
+        "train_val_gap": 0.013258,
+        "test_pos_rate": 0.525368,
+        "status": "真非树异构但严重欠拟合且正类漂移；本轮由校准版 5~6 seed MLP 替代"
+      },
+      "earlier_compliant_models": [
+        "exp006_lgbm_reg_spatial (0.814563, gap 0.04889)",
+        "exp010_xgboost_diverse_groupctx (0.814563, gap 0.05441)",
+        "exp008_xgboost_depthwise_logspend (0.811918, gap 0.04104)"
+      ]
+    },
+    "non_compliant_models_permanently_excluded": [
+      "exp005c_plus_spend_ratio (oof_acc=0.815254, train_val_gap=0.067985, public_lb=0.80383; 仅保留其 OOF 用于固定 [0.35, 0.65] 边界诊断掩码 n=1910)",
+      "exp007_catboost_oblivious (oof_acc=0.816979, train_val_gap=0.058495)"
+    ],
+    "active_lessons_enforced": [
+      "L000: 全模型及 OpenMP/BLAS 线程严格 <= 4，严禁 -1",
+      "L001/L010: 坚守 100% 确定性填补与高信噪比 GroupA (GroupNumChildren, GroupHasAdult, FineAgeStage)，禁止打包 GroupB 留一法特征",
+      "L002/L004: 单模型 train_val_gap <= 0.055 硬红线并自动校验输出 overfitting_gate_passed",
+      "L006: 仅严格折内非负融合（positive=True 或单纯形 w>=0, sum=1），剔除 exp005c/exp007，监控 test_pos_rate in [0.49, 0.52]",
+      "L007/L012: CatBoost 调参与多种子解耦，零扫描专用 5-seed 脚本限 <= 25~30 fits (~115~130s)，每完成 1 个种子立即增量平均并原子更新 checkpoint，杜绝超时退回 1-seed",
+      "L008/L013: 轻量模型 (LGBM/XGB/MLP) 阶段筛选须使用 >= 2~3 seeds 并综合 Acc/LogLoss/Brier/Deck G/Fold Std/test_pos_rate，禁止单种子离散 0.5 阈值硬取 argmax",
+      "L014: MLP 下调 L2 alpha 至 {0.03, 0.08, 0.15}、恢复 max_iter=300 与 n_iter_no_change=20，保持 threadpool_limits=1，全部脚本强制使用固定 exp005c OOF [0.35, 0.65] 边界掩码 (n=1910)",
+      "L015: 为 LGBM 与 XGBoost 补齐 CabinRegion 与严格嵌套折内（inner StratifiedGroupKFold）平滑 Target Encoding，XGBoost 取消 depth=4 与不切实际的全局 r<=0.993 门禁，回归 max_depth=5 追求高精度低 LogLoss；科研提案须精确核对特征维度计数",
+      "L016: 测评 Agent 必须采用“并行读档 + 单次批处理评测脚本”模式，2~3 分钟内先完成 JSON/CSV/experiments.md 落盘再输出精炼摘要，杜绝 9 分钟超时"
+    ],
+    "environment": {
+      "python": "/home/yifeng/miniconda3/envs/kaggle/bin/python",
+      "installed_packages": {
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "xgboost": "3.2.0",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.17.1"
+      },
+      "unavailable_packages": [
+        "optuna",
+        "torch"
+      ]
+    }
+  },
+  "focus_directions": [
+    {
+      "id": "D1_catboost_5seed_groupa",
+      "suggested_exp_ids": [
+        "exp016_catboost_5seed_groupa"
+      ],
+      "model_family": "catboost",
+      "title": "零扫描 5-Seed 强正则 CatBoost + GroupA 无偏收敛（按种子增量 Checkpoint）",
+      "rationale": "直接根治 L012（Round 3 exp012 因前 20 次单种子网格扫描耗去 101.9s，导致 5-seed 阶段在 144s 截止时丢弃中间种子并退回 1-seed R2，留下 0.376172 偏高 LogLoss 与 4 选 1 乐观偏差）。剥离冗余扫描、把 100% 算力投入 5 种子收敛与增量落盘，构建低方差、低 LogLoss 的无偏对称树主干。",
+      "key_ideas": [
+        "特征与配置锁定：沿用已验证零泄漏的 32 维 GroupA + 10 原生类别特征视图（含 Deck_Side, HomePlanet_Destination, CabinRegion, FineAgeStage 及 GroupNumChildren, GroupHasAdult；先断言 train/test Group 零交集，仅在各自内部计算 X-only GroupA）。科研 Agent 结合 exp012 日志对比 R0（l2_leaf_reg=20, rsm=0.80，1-seed LogLoss 最低 0.37536）与 R2（l2_leaf_reg=22, rsm=0.75，gap 0.03822），锁定单一最优强正则对称树基座（depth=5, min_data_in_leaf=35, max_ctr_complexity=2, random_strength=2.0, iterations=2500, learning_rate=0.03, early_stopping_rounds=120），完全移除单种子网格扫描。",
+        "硬算力预算与按种子增量 Checkpoint（L012）：总拟合数严格封顶为 25 fits（5 seeds [42, 1024, 2025, 777, 9999] × 5 折，thread_count=4 实测约 115~135s <= 150s 目标窗口，硬性 deadline 放宽至 240s 以匹配 420s Worker 窗口，杜绝 144s 误杀）。每完成 1 个完整 5 折种子后，立即对已完成的 k 个种子执行等权增量平均，计算全部统一口径指标（含固定 exp005c 边界掩码）并原子覆盖写入 outputs/exp016_catboost_5seed_groupa_{oof,test}.npy 与结果 JSON，彻底杜绝丢弃已算种子。",
+        "达标目标：完整 5-seed 收敛（seeds=5）、train_val_gap <= 0.048（硬红线 <= 0.055）、OOF LogLoss <= 0.3735（较 exp012 的 0.37617 大幅改善 >= 0.0027）、OOF Acc 稳定在 0.8205~0.8220、Fold Std <= 0.0055、Deck G Acc >= 0.7220、test_pos_rate in [0.500, 0.518]。"
+      ]
+    },
+    {
+      "id": "D2_gbdt_nested_te_cabinregion",
+      "suggested_exp_ids": [
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa"
+      ],
+      "model_family": "lightgbm_and_xgboost",
+      "title": "嵌套折内平滑 Target Encoding + CabinRegion 补强 LightGBM 与 Depth-wise XGBoost（双独立脚本并行）",
+      "rationale": "直接根治 L015 与 L013（CatBoost 领先 LGBM/XGBoost 0.45~0.58pp 的核心原因是内置 Ordered Target Statistics 对 HomePlanet_Destination/CabinRegion/Deck_Side/FineAgeStage 二阶类别交互的低方差编码；且 exp013 强压 depth=4 与强追 r<=0.993 损害了校准）。通过零泄漏嵌套折内平滑 TE + CabinRegion 补齐两大家族表征短板，显著拉升非 CatBoost GBDT 精度与校准度，解锁融合正增益。",
+      "key_ideas": [
+        "严格零泄漏嵌套折内平滑 Target Encoding（核心机制）：对外层每个 StratifiedGroupKFold 折 (tr_idx, va_idx)，首先确定性构造 CabinRegion（固定等宽区间如 CabinNum // 300 或严格在 tr_idx 拟合分位点，并显式核对特征维度计数无误差）；其次仅在 tr_idx 内部再切分内层 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42+fold, groups=groups[tr_idx]) 计算带强平滑先验（m=20~30）的 out-of-fold Target Encoding 赋予 tr_idx，再以整个 tr_idx 的平滑统计映射 va_idx 与 test（未见类别回退至 tr_idx 全局均值）。聚焦精简 5~7 个高信号类别及二阶组合（如 Deck_Side, HomePlanet_Destination, CabinRegion, FineAgeStage, Deck_Side+CryoSleep, CabinRegion+Side），严禁折外触碰标签或未嵌套直接对 tr_idx 原位编码。",
+        "双家族隔离并行实现（由两份独立脚本分别落盘，严禁互相写入）：(a) exp017_lgbm_nested_te_groupa（Leaf-wise LightGBM）：在 exp015 GroupA + 强正则基座（num_leaves=15~20, min_child_samples=35~45, path_smooth=6~10, reg_alpha/reg_lambda, colsample_bytree=0.7~0.8）上引入 CabinRegion + 嵌套平滑 TE，Stage 1 用 2-seed（20 fits）对比无 TE vs 精简 TE + 正则挡位（L013），再跑满 5-seed（增补 3 seeds = 15 fits，总 <= 45 fits / <= 60s）；(b) exp018_xgb_nested_te_groupa（Depth-wise XGBoost）：严格执行 L015，禁用 lossguide 坚持 grow_policy='depthwise'，取消损毁校准的 depth=4 与不切实际的全局 r<=0.993 门禁，回归 max_depth=5（配合 min_child_weight=10~14, gamma=0.08~0.15, reg_lambda=8~14, colsample_bytree=0.55~0.70, subsample=0.80），叠加 GroupA + CabinRegion + 嵌套平滑 TE + 精简非单调消费占比/熵，同样以 2-seed 筛选（<= 25 fits）后跑满 5-seed（总 <= 50 fits / <= 80s）。",
+        "统一口径与达标目标：均强制使用固定 exp005c 边界掩码（n=1910），复合择优规则须同时考核 OOF Acc、OOF LogLoss、Brier、Deck G、Fold Std 与 test_pos_rate in [0.495, 0.520]。目标：exp017 (LGBM) 与 exp018 (XGBoost) 双双实现 train_val_gap <= 0.055、OOF Acc >= 0.8185（冲刺 >= 0.8195~0.8205）、OOF LogLoss <= 0.3750、Deck G Acc >= 0.7190，成为能与 5-seed CatBoost 平起平坐的融合主力。"
+      ]
+    },
+    {
+      "id": "D3_nontree_mlp_capacity_calibrated",
+      "suggested_exp_ids": [
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "model_family": "mlp_neural_net",
+      "title": "释放容量与校准修复的非树第 4 家族 MLP + GroupA（5~6 Seeds + 统一边界口径）",
+      "rationale": "直接根治 L014 与 L013（exp014 已证实真非树异构性——与 GBDT 全局 r=0.963~0.968、Deck G r=0.911~0.932，仅 4.8% 权重即把纯合规 LogLoss 压至全池最低 0.373134——但因 alpha=0.60 与 max_iter=150 严重欠拟合至 Acc 0.80628 / LL 0.40675 / gap 0.0133 / test_pos_rate 0.5254，在全池求解中被归零）。恢复合理容量与迭代并做多种子/校准修复，即可让非树第 4 家族在精度与概率校准上双双贡献净融合增益。",
+      "key_ideas": [
+        "保留干净零泄漏折内管线与单次 log1p（L011）：复用 exp014 已验证无泄漏的 GroupA 特征与严格折内预处理（中位数填补 + 缺失标志、仅对原始尺度消费列做单次 log1p、QuantileTransformer(output_distribution='normal')、CabinNum/GroupNum/Age 三次样条 SplineTransformer、含 CabinRegion/Deck_Side/HomePlanet_Destination/FineAgeStage 的 OneHotEncoder(handle_unknown='ignore')；可对照是否追加严格嵌套折内平滑 TE 的低维连续特征），全部有状态变换 100% 仅在 tr_idx fit。",
+        "释放 MLP 容量并做多种子稳健筛选（L013/L014）：保持 threadpool_limits(limits=1) 与顶部 OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=4 的极速运行特性，将过严的 L2 alpha 由 0.60 下调至 {0.03, 0.08, 0.15}，恢复 max_iter=300、n_iter_no_change=20、early_stopping=True、validation_fraction=0.12，考察架构如 (128, 64) / (160, 80)（relu 激活，batch_size=64/128）。Stage 1 使用 2-seed（3 组配置 × 2 seeds × 5 折 = 30 fits）按综合 OOF Acc + LogLoss + Brier + test_pos_rate in [0.495, 0.518] + 健康拟合带 gap in [0.020, 0.045] 择优并 checkpoint；Stage 2 增补 4 个新 seed 构成 6-seed 平均（20 fits，总 <= 50 fits，预计耗时 <= 110s），每完成 1 个新 seed 原子更新 checkpoint。如 6-seed 后仍存在概率校准轻微偏移，仅允许在每折 tr_idx 内部通过内层 OOF 拟合单参数温度/Platt 校准，严禁折外拟合。",
+        "统一边界口径与达标目标：强制基于固定 outputs/exp005c_plus_spend_ratio_oof.npy 的 [0.35, 0.65] 掩码 (n=1910) 计算 boundary_035_065_acc 与边界带相关度。目标：train_val_gap in [0.020, 0.045]（<= 0.055）、OOF Acc >= 0.8130（冲刺 >= 0.8150）、OOF LogLoss <= 0.3860、Deck G Acc >= 0.7080、test_pos_rate in [0.495, 0.518]、与全部 GBDT 全局 Pearson r < 0.980 且 Deck G / 边界带 r < 0.95。"
+      ]
+    }
+  ],
+  "constraints": {
+    "cv_and_leakage": [
+      "必须严格沿用与 src/cv_framework.py 完全一致的 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)，按 PassengerId 前缀 Group 分组，每折强制校验 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。",
+      "零目标泄漏（嵌套折内 TE 专项红线）：严禁在折外或全表触碰标签列 Transported；任何 Target Encoding 必须在每折 tr_idx 内部通过内层 StratifiedGroupKFold (按 Group 分组) 计算 out-of-fold 平滑编码赋给 tr_idx，再以 tr_idx 全量平滑统计映射 va_idx 与 test；严禁对 tr_idx 原位拟合 TE 或使用普通非分组 KFold 导致同组泄密。",
+      "X-only 同组特征边界：GroupA（GroupNumChildren, GroupHasAdult, FineAgeStage）须先断言 train/test Group 零交集后在 train 与 test 各自内部独立计算，严禁拼接 train+test 计算任何分布或聚合统计量。",
+      "有状态预处理与校准严格折内 fit：QuantileTransformer、SplineTransformer、OneHotEncoder、SimpleImputer、频次/分位箱边界、温度/Platt 校准及集成元学习器必须 100% 仅在 tr_idx 内拟合再变换 va_idx 与 test。",
+      "统一诊断边界口径（L014）：所有实验脚本与测评脚本计算 boundary_035_065_acc 与边界带相关度时，必须统一加载 outputs/exp005c_plus_spend_ratio_oof.npy 并使用其固定 [0.35, 0.65] 掩码（n=1910），禁止按自身 OOF 划定边界。"
+    ],
+    "compute_runtime_and_threading": [
+      "严格遵守 L000（线程 <= 4）：CatBoost 设置 thread_count=4；LightGBM 设置 n_jobs=4 / num_threads=4；XGBoost 设置 n_jobs=4 / nthread=4；MLP 及全部脚本必须在导入 numpy/scipy/sklearn 前显式设置 OMP_NUM_THREADS=4、OPENBLAS_NUM_THREADS=4、MKL_NUM_THREADS=4、NUMEXPR_NUM_THREADS=4（MLP 拟合期间配合 threadpool_limits(limits=1) 防 BLAS 争抢），绝对禁止任何 -1 参数。",
+      "严格遵守 L007/L012（硬算力预算与按种子增量 Checkpoint）：目标总耗时 <= 150s（CatBoost <= 25~30 fits，LGBM <= 45 fits，XGBoost <= 50 fits，MLP <= 50 fits；CatBoost 内部软 deadline 设为 240s 而非 144s 避免过早中断）。所有脚本进入多种子阶段后必须每完成 1 个完整 5 折种子即刻增量平均并原子更新 OOF/Test/JSON checkpoint。",
+      "仅使用 kaggle conda 环境现有包（lightgbm, catboost, xgboost, scikit-learn, scipy, numpy, pandas），禁止导入 optuna 或 torch。",
+      "测评效率硬约束（L016）：测评 Agent 须采用“一次并行读完本轮全部脚本/JSON + 单次批处理 Python 评测脚本”执行全量审计、统一口径复算、折内非负融合对比、5 项 Sanity Check 与产物落盘（总耗时 <= 3 分钟），先落盘再输出精炼摘要，杜绝触碰 9 分钟超时。"
+    ],
+    "file_isolation_and_artifacts": [
+      "严格文件隔离：并行实验 Agent 仅可新建各自指派的专属脚本（如 src/exp016_catboost_5seed_groupa.py、src/exp017_lgbm_nested_te_groupa.py、src/exp018_xgb_nested_te_groupa.py、src/exp019_nontree_mlp_calibrated_groupa.py），严禁覆盖 exp000~exp015，严禁修改 src/cv_framework.py、src/features.py、experiments.md、multi_agent/lessons.json 或其他实验脚本。",
+      "标准产物落盘：每个实验输出 outputs/<exp_id>_oof.npy（8693 长度 1D 概率，无 NaN/Inf，值域 [0,1]）、outputs/<exp_id>_test.npy（4277 长度 1D 概率，无 NaN/Inf，值域 [0,1]）以及 multi_agent/state/round_4_<exp_id>_result.json。",
+      "结果 JSON 强制字段：exp_id、model_family、seeds、stage、num_features、train_acc、oof_acc、oof_logloss、oof_brier、fold_mean、fold_std、fold_scores、train_val_gap、overfitting_gate_passed (= train_val_gap <= 0.055)、deck_g_acc、deck_g_cryo_acc、boundary_035_065_acc（固定 exp005c 掩码）、test_pos_rate、runtime_seconds、total_fits、ablation_summary，以及与 exp015/exp012（或本轮同伴）的全局/Deck G/边界带 Pearson 相关度。"
+    ],
+    "ensemble_rules": [
+      "严格遵守 L006/L012：测评 Agent 执行融合时，全部权重必须在 5-Fold 折内严格拟合且强制非负约束（Non-Negative Ridge positive=True、Simplex Brier/LogLoss w>=0 & sum=1、Logit-Space Non-Negative Simplex、In-Fold Accuracy-Softmax Simplex），直接淘汰任何负权重、明显截距漂移或 test_pos_rate 超出 [0.49, 0.52] 的方案。",
+      "纯合规多种子融合池：最终交付融合必须完全剔除过拟合超限模型 exp005c (gap=0.0680) 与 exp007 (gap=0.0585)，并由 5-seed exp016 替代 1-seed exp012 作为主 CatBoost 成员，核心池由 Round 4 全部 >= 5 seeds 且 train_val_gap <= 0.055 的 4 个不同模型家族（CatBoost exp016 + LightGBM exp017 + Depth-wise XGBoost exp018 + Non-Tree MLP exp019，可对照纳入已验证 5-seed 合规模型 exp015）构成。"
+    ]
+  },
+  "acceptance_criteria": {
+    "round_4_gate": [
+      "100% 完整多种子落盘与零泄漏审计：本轮全部实验（exp016~exp019）无超时完整收敛（主力 GBDT 与 MLP 均 >= 5 seeds，彻底消除 1-seed 回退），100% 通过测评 Agent 独立零泄漏（含嵌套折内 TE 专项审计）、线程 <= 4 与共享文件未改动检查。",
+      "4 家族全合规过拟合门禁（L004）：本轮全部入围模型 train_val_gap 严格 <= 0.055（overfitting_gate_passed=true），其中 exp016 <= 0.048、exp019 位于健康区间 [0.020, 0.045]。",
+      "单模型能力与校准全面升级：exp016 (5-seed CatBoost) OOF LogLoss <= 0.3735 且 OOF Acc >= 0.8205、Deck G >= 0.7220；exp017 (5-seed LGBM+TE) 与 exp018 (5-seed XGB+TE) 双双达到 OOF Acc >= 0.8185、LogLoss <= 0.3750、Deck G >= 0.7190；exp019 (6-seed MLP) 达到 OOF Acc >= 0.8130、LogLoss <= 0.3860、test_pos_rate in [0.495, 0.518] 且与 GBDT 全局 r < 0.980 / Deck G 与边界带 r < 0.95。",
+      "最终融合攻克硬标准 3（决胜验收）：在完全剔除 exp005c/exp007 的纯合规多种子多家族池上，严格折内非负融合的 OOF Accuracy 严格超越全部单模型（同时严格高于本轮最高单模型及历史 1-seed exp012 的 0.821120，目标 >= 0.8220），同时 OOF LogLoss <= 0.3710、Fold Std <= 0.0055（或低于最佳单模型）、Deck G Acc >= 0.7240，且非 CatBoost 家族与非树家族均贡献正向融合收益。"
+    ],
+    "final_delivery_gate": [
+      "至少具备 3 个（本轮交付 4 个：CatBoost、LightGBM、XGBoost、MLP）不同模型家族的全合规多种子单模型，并各自落盘 outputs/<exp_id>_{oof,test}.npy。",
+      "测评 Agent 独立验证零数据泄漏，且入围最终融合的全部单模型 Train-Val 过拟合落差均 <= 0.055（大幅优于 exp005c 的 0.068）。",
+      "最终融合（严格折内非负 Ensemble/Blending）OOF Accuracy 严格超越所有单模型且 >= 0.8180（Round 4 目标 >= 0.8220），同时显著改善概率校准（LogLoss）或降低折间方差。",
+      "生成并通过全部 5 项 Sanity Check（行数 4277、列名匹配、PassengerId 顺序完全一致、零 NaN、Transported 为 bool 且预测正类比例落在 [0.49, 0.52] 合理区间）的最终可提交文件 submissions/final_ensemble.csv。"
+    ]
+  }
+}

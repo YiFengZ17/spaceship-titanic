@@ -1,0 +1,25 @@
+{
+  "exp_id": "exp007_catboost_oblivious",
+  "round": 1,
+  "script_path": "src/exp007_catboost_oblivious.py",
+  "model_family": "catboost",
+  "status": "success",
+  "oof_acc": 0.816979,
+  "oof_logloss": 0.373676,
+  "train_acc": 0.875474,
+  "train_val_gap": 0.058495,
+  "fold_mean": 0.816978,
+  "fold_std": 0.007192,
+  "fold_scores": [
+    0.813111,
+    0.825762,
+    0.822887,
+    0.817606,
+    0.805524
+  ],
+  "test_pos_rate": 0.509002,
+  "num_features": 29,
+  "notes": "Oblivious Tree CatBoost (depth=6, l2_leaf_reg=10, rsm=0.8, random_strength=2, bagging_temperature=0.8, thread_count=4) with 3-seed bagging per fold and 9 native categoricals (including Deck_Side, HomePlanet_Destination, CabinRegion) + GroupNum.",
+  "oof_path": "outputs/exp007_catboost_oblivious_oof.npy",
+  "test_path": "outputs/exp007_catboost_oblivious_test.npy"
+}

@@ -1,0 +1,7 @@
+=== ROLE: round2_exp_exp010_xgboost_diverse_groupctx | MODEL: gemini-4-hydrogen-high ===
+
+root agent idle; waiting up to 7m0s for 1 background task(s)
+已启动 `exp010_xgboost_diverse_groupctx` 两阶段实验脚本（阶段 1 受控特征消融 + 阶段 2 结构/容量精调 + 5-seed 最终运行），等待运行完成。
+[agy] print timeout after 7m0s with turn in progress; returning partial output
+error: print timeout after 7m0s with the turn still in progress; the response is partial
+AGY_ERROR: {"short_error":"print timeout after 7m0s with the turn still in progress; the response is partial","status":"DEADLINE_EXCEEDED","retryable":false,"reason":"print_timeout"}

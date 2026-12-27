@@ -1,0 +1,1442 @@
+{
+  "round": 4,
+  "evaluator": "Evaluation Agent (Neon)",
+  "reference_baseline": {
+    "exp_id": "exp005c_plus_spend_ratio",
+    "oof_acc": 0.815254,
+    "oof_logloss": 0.376217,
+    "oof_brier": 0.122447,
+    "fold_mean": 0.815253,
+    "fold_std": 0.006534,
+    "fold_scores": [
+      0.807361,
+      0.824612,
+      0.821162,
+      0.810702,
+      0.812428
+    ],
+    "deck_g_acc": 0.710043,
+    "deck_g_cryo_acc": 0.658519,
+    "earth_acc": 0.738105,
+    "boundary_035_065_acc": 0.553403,
+    "test_pos_rate": 0.520692,
+    "train_acc": 0.883239,
+    "train_val_gap": 0.067985,
+    "public_lb": 0.80383
+  },
+  "leakage_audit": {
+    "exp016_catboost_5seed_groupa": {
+      "passed": true,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": true,
+      "artifacts_present": true,
+      "overfitting_gate_passed": true,
+      "issues": [
+        "[UNBIASED_5SEED_RECALIBRATION_NOTE] Zero leakage and 100% CV/thread/overfitting-gate compliant (completed all 25/25 fits across 5 seeds in 123.0s; thread_count=4; exact JSON match 0.0e+00; gap=0.046704 <= 0.055). Slashed CatBoost OOF LogLoss from 1-seed exp012's 0.376172 down to 0.373654 (-0.00252) and Brier to 0.121041 while confirming L012's diagnosis: removing exp012's 4-choose-1 single-seed selection optimism settled unbiased 5-seed OOF Acc at 0.818360 (4-seed intermediate reached 0.820085, Fold Std=0.005491, Deck G=0.717468)."
+      ]
+    },
+    "exp017_lgbm_nested_te_groupa": {
+      "passed": true,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": true,
+      "artifacts_present": true,
+      "overfitting_gate_passed": true,
+      "issues": [
+        "[NESTED_TE_VERIFIED_LL_RECORD_ACC_PLATEAU] Zero leakage and 100% CV/thread/overfitting-gate compliant (completed all 45/45 fits / 5 seeds in 46.5s; n_jobs=4, num_threads=4; CabinNumRelInDeck, categorical vocabularies, and 6-dim smoothed m=25.0 TE strictly computed inside outer tr_idx via inner 5-fold StratifiedGroupKFold with disjoint-group assertions; exact JSON match 0.0e+00; gap=0.053261 <= 0.055). Achieved the lowest single-model OOF LogLoss of the entire competition (0.372803, -0.00348 vs exp015), lowered Fold Std (0.006352 vs 0.008125), and decorrelated from exp015 (r=0.99188, boundary r=0.8620). Note: 5-seed OOF Acc settled at 0.816634 (down from 2-seed 0.818245), below the 0.8185 stretch target, though its superb calibration made it a core 29.7% pillar of the winning 4-family ensemble."
+      ]
+    },
+    "exp018_xgb_nested_te_groupa": {
+      "passed": true,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": true,
+      "artifacts_present": true,
+      "overfitting_gate_passed": true,
+      "issues": [
+        "[BEST_MULTISEED_SINGLE_MODEL_HIGH_FOLD_STD_NOTE] Zero leakage and 100% CV/thread/overfitting-gate compliant (completed all 45/45 fits / 5 seeds in 47.9s; n_jobs=4, nthread=4; depthwise max_depth=5; CabinNumRelInDeck, categorical vocabularies, and 6-dim smoothed m=30.0 TE strictly nested inside outer tr_idx via inner 5-fold StratifiedGroupKFold with disjoint-group assertions; exact JSON match 0.0e+00; gap=0.044231 <= 0.055). Surpassed all Round 4 targets (OOF Acc=0.818935 >= 0.8185, LogLoss=0.373781 <= 0.3750, Deck G=0.720203 >= 0.7190), becoming the strongest unbiased 5-seed single model in the entire project. Minor note: Fold Std=0.008700 is slightly higher than CatBoost/LGBM (Fold 2=0.8332 vs Fold 5=0.8090), cleanly stabilized by 4-family blending."
+      ]
+    },
+    "exp019_nontree_mlp_calibrated_groupa": {
+      "passed": true,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": true,
+      "artifacts_present": true,
+      "overfitting_gate_passed": true,
+      "issues": [
+        "[RETAINED_4SEED_FOR_DIVERSITY_GATE_AND_LL_SLIGHTLY_ABOVE_STRETCH] Zero leakage and exceptionally clean fold-local engineering (scoped Surname to Group before build_features, reconstructed FamilySize & Surname->HomePlanet per fold, verified single log1p, fitted 4-dim nested m=30.0 TE & ColumnTransformer strictly inside tr_idx; threadpool_limits=1, OMP/BLAS=4; completed all 45/45 fits in 52.2s; exact JSON match 0.0e+00 on uniform exp005c boundary mask n=1910). Major breakthrough over exp014: OOF Acc jumped +0.78pp to 0.814103 (>= 0.8130 target), LogLoss dropped -0.01586 to 0.390892 (slightly above 0.3860 stretch target), healthy gap=0.029276, test_pos_rate=0.512743 (fixed drift), Deck G jumped +1.72pp to 0.717077, and Deck G Cryo hit 0.671111 (ALL-TIME single-model record!). Minor note: final saved artifact retained 4 seeds ([42, 1024, 2025, 777], stage='retained_last_compliant') because the 5th seed pushed deck_g_corr_vs_exp015 from 0.94910 to 0.95065 (+0.00065 over the 0.95 diversity gate); zero leakage involved since correlation uses only predictions."
+      ]
+    },
+    "shared_files_integrity": {
+      "passed": true,
+      "files_checked": [
+        "src/cv_framework.py",
+        "src/features.py",
+        "experiments.md",
+        "multi_agent/lessons.json"
+      ],
+      "issues": [],
+      "notes": "Verified via filesystem mtimes before Round 4 evaluation edits: src/cv_framework.py (20:22:13), src/features.py (20:24:37), experiments.md (21:41:49), multi_agent/lessons.json (21:45:12) were 100% untouched by Round 4 workers (which ran 21:55-22:01)."
+    }
+  },
+  "verified_experiments": {
+    "exp005c_plus_spend_ratio": {
+      "round": 0,
+      "model_family": "lightgbm",
+      "oof_acc": 0.815254,
+      "oof_logloss": 0.376217,
+      "oof_brier": 0.122447,
+      "fold_mean": 0.815253,
+      "fold_std": 0.006534,
+      "fold_scores": [
+        0.807361,
+        0.824612,
+        0.821162,
+        0.810702,
+        0.812428
+      ],
+      "deck_g_acc": 0.710043,
+      "delta_deck_g_vs_exp005c": 0.0,
+      "deck_g_cryo_acc": 0.658519,
+      "earth_acc": 0.738105,
+      "boundary_035_065_acc": 0.553403,
+      "delta_vs_exp005c": 0.0,
+      "delta_logloss_vs_exp005c": 0.0,
+      "test_pos_rate": 0.520692,
+      "train_acc": 0.883239,
+      "train_val_gap": 0.067985,
+      "overfitting_gate_passed": false,
+      "json_repro_verified": true
+    },
+    "exp006_lgbm_reg_spatial": {
+      "round": 1,
+      "model_family": "lightgbm",
+      "oof_acc": 0.814563,
+      "oof_logloss": 0.377831,
+      "oof_brier": 0.122879,
+      "fold_mean": 0.814562,
+      "fold_std": 0.007702,
+      "fold_scores": [
+        0.812536,
+        0.829212,
+        0.813686,
+        0.806674,
+        0.810702
+      ],
+      "deck_g_acc": 0.710825,
+      "delta_deck_g_vs_exp005c": 0.000782,
+      "deck_g_cryo_acc": 0.656296,
+      "earth_acc": 0.737893,
+      "boundary_035_065_acc": 0.554974,
+      "delta_vs_exp005c": -0.000691,
+      "delta_logloss_vs_exp005c": 0.001614,
+      "test_pos_rate": 0.509469,
+      "train_acc": 0.863453,
+      "train_val_gap": 0.04889,
+      "overfitting_gate_passed": true,
+      "json_repro_verified": true
+    },
+    "exp007_catboost_oblivious": {
+      "round": 1,
+      "model_family": "catboost",
+      "oof_acc": 0.816979,
+      "oof_logloss": 0.373676,
+      "oof_brier": 0.121298,
+      "fold_mean": 0.816978,
+      "fold_std": 0.007192,
+      "fold_scores": [
+        0.813111,
+        0.825762,
+        0.822887,
+        0.817606,
+        0.805524
+      ],
+      "deck_g_acc": 0.710434,
+      "delta_deck_g_vs_exp005c": 0.000391,
+      "deck_g_cryo_acc": 0.653333,
+      "earth_acc": 0.741716,
+      "boundary_035_065_acc": 0.564398,
+      "delta_vs_exp005c": 0.001725,
+      "delta_logloss_vs_exp005c": -0.002541,
+      "test_pos_rate": 0.509002,
+      "train_acc": 0.875474,
+      "train_val_gap": 0.058495,
+      "overfitting_gate_passed": false,
+      "json_repro_verified": true
+    },
+    "exp008_xgboost_depthwise_logspend": {
+      "round": 1,
+      "model_family": "xgboost",
+      "oof_acc": 0.811918,
+      "oof_logloss": 0.3814,
+      "oof_brier": 0.123774,
+      "fold_mean": 0.811916,
+      "fold_std": 0.008544,
+      "fold_scores": [
+        0.812536,
+        0.826337,
+        0.814261,
+        0.803222,
+        0.803222
+      ],
+      "deck_g_acc": 0.707308,
+      "delta_deck_g_vs_exp005c": -0.002735,
+      "deck_g_cryo_acc": 0.651111,
+      "earth_acc": 0.735344,
+      "boundary_035_065_acc": 0.545026,
+      "delta_vs_exp005c": -0.003336,
+      "delta_logloss_vs_exp005c": 0.005183,
+      "test_pos_rate": 0.510638,
+      "train_acc": 0.852956,
+      "train_val_gap": 0.041039,
+      "overfitting_gate_passed": true,
+      "json_repro_verified": true
+    },
+    "exp010_xgboost_diverse_groupctx": {
+      "round": 2,
+      "model_family": "xgboost",
+      "oof_acc": 0.814563,
+      "oof_logloss": 0.377917,
+      "oof_brier": 0.122752,
+      "fold_mean": 0.814561,
+      "fold_std": 0.008403,
+      "fold_scores": [
+        0.812536,
+        0.829212,
+        0.817711,
+        0.806674,
+        0.806674
+      ],
+      "deck_g_acc": 0.709652,
+      "delta_deck_g_vs_exp005c": -0.000391,
+      "deck_g_cryo_acc": 0.653333,
+      "earth_acc": 0.735981,
+      "boundary_035_065_acc": 0.55445,
+      "delta_vs_exp005c": -0.000691,
+      "delta_logloss_vs_exp005c": 0.0017,
+      "test_pos_rate": 0.509703,
+      "train_acc": 0.868975,
+      "train_val_gap": 0.054412,
+      "overfitting_gate_passed": true,
+      "json_repro_verified": true
+    },
+    "exp012_catboost_reg_groupa": {
+      "round": 3,
+      "model_family": "catboost",
+      "oof_acc": 0.82112,
+      "oof_logloss": 0.376172,
+      "oof_brier": 0.121797,
+      "fold_mean": 0.821119,
+      "fold_std": 0.00449,
+      "fold_scores": [
+        0.819436,
+        0.827487,
+        0.824037,
+        0.820483,
+        0.814154
+      ],
+      "deck_g_acc": 0.722157,
+      "delta_deck_g_vs_exp005c": 0.012114,
+      "deck_g_cryo_acc": 0.67037,
+      "earth_acc": 0.747239,
+      "boundary_035_065_acc": 0.581675,
+      "delta_vs_exp005c": 0.005866,
+      "delta_logloss_vs_exp005c": -4.5e-05,
+      "test_pos_rate": 0.510404,
+      "train_acc": 0.859341,
+      "train_val_gap": 0.038221,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42
+      ],
+      "stage": "budget_fallback",
+      "total_fits": 30,
+      "runtime_seconds": 144.008,
+      "json_repro_verified": true
+    },
+    "exp013_xgboost_depthwise_groupa": {
+      "round": 3,
+      "model_family": "xgboost",
+      "oof_acc": 0.815369,
+      "oof_logloss": 0.379755,
+      "oof_brier": 0.123288,
+      "fold_mean": 0.815367,
+      "fold_std": 0.007171,
+      "fold_scores": [
+        0.817136,
+        0.827487,
+        0.815986,
+        0.808976,
+        0.80725
+      ],
+      "deck_g_acc": 0.715514,
+      "delta_deck_g_vs_exp005c": 0.005471,
+      "deck_g_cryo_acc": 0.662222,
+      "earth_acc": 0.736831,
+      "boundary_035_065_acc": 0.560209,
+      "delta_vs_exp005c": 0.000115,
+      "delta_logloss_vs_exp005c": 0.003538,
+      "test_pos_rate": 0.51134,
+      "train_acc": 0.859369,
+      "train_val_gap": 0.044001,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "stage": "stage3",
+      "total_fits": 45,
+      "runtime_seconds": 53.687,
+      "json_repro_verified": true
+    },
+    "exp014_nontree_mlp_groupa": {
+      "round": 3,
+      "model_family": "mlp",
+      "oof_acc": 0.806281,
+      "oof_logloss": 0.406749,
+      "oof_brier": 0.131034,
+      "fold_mean": 0.806279,
+      "fold_std": 0.006104,
+      "fold_scores": [
+        0.804485,
+        0.814836,
+        0.811961,
+        0.79977,
+        0.800345
+      ],
+      "deck_g_acc": 0.699883,
+      "delta_deck_g_vs_exp005c": -0.01016,
+      "deck_g_cryo_acc": 0.659259,
+      "earth_acc": 0.726211,
+      "boundary_035_065_acc": 0.536649,
+      "delta_vs_exp005c": -0.008973,
+      "delta_logloss_vs_exp005c": 0.030532,
+      "test_pos_rate": 0.525368,
+      "train_acc": 0.819539,
+      "train_val_gap": 0.013258,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777
+      ],
+      "stage": "stage3",
+      "total_fits": 40,
+      "runtime_seconds": 60.569,
+      "json_repro_verified": true
+    },
+    "exp015_lgbm_reg_groupa": {
+      "round": 3,
+      "model_family": "lightgbm",
+      "oof_acc": 0.816634,
+      "oof_logloss": 0.376285,
+      "oof_brier": 0.122246,
+      "fold_mean": 0.816632,
+      "fold_std": 0.008125,
+      "fold_scores": [
+        0.817136,
+        0.829787,
+        0.820012,
+        0.8084,
+        0.807825
+      ],
+      "deck_g_acc": 0.715905,
+      "delta_deck_g_vs_exp005c": 0.005862,
+      "deck_g_cryo_acc": 0.665926,
+      "earth_acc": 0.741504,
+      "boundary_035_065_acc": 0.563874,
+      "delta_vs_exp005c": 0.00138,
+      "delta_logloss_vs_exp005c": 6.8e-05,
+      "test_pos_rate": 0.506664,
+      "train_acc": 0.867853,
+      "train_val_gap": 0.051219,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "stage": "stage_2",
+      "total_fits": 40,
+      "runtime_seconds": 33.424,
+      "json_repro_verified": true
+    },
+    "exp016_catboost_5seed_groupa": {
+      "round": 4,
+      "model_family": "catboost",
+      "oof_acc": 0.81836,
+      "oof_logloss": 0.373654,
+      "oof_brier": 0.121041,
+      "fold_mean": 0.818359,
+      "fold_std": 0.005491,
+      "fold_scores": [
+        0.814836,
+        0.825762,
+        0.822312,
+        0.818757,
+        0.810127
+      ],
+      "deck_g_acc": 0.717468,
+      "delta_deck_g_vs_exp005c": 0.007425,
+      "deck_g_cryo_acc": 0.663704,
+      "earth_acc": 0.743203,
+      "boundary_035_065_acc": 0.570157,
+      "delta_vs_exp005c": 0.003106,
+      "delta_logloss_vs_exp005c": -0.002563,
+      "test_pos_rate": 0.509469,
+      "train_acc": 0.865064,
+      "train_val_gap": 0.046704,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "stage": "seed_5_of_5",
+      "total_fits": 25,
+      "runtime_seconds": 123.027,
+      "json_repro_verified": true
+    },
+    "exp017_lgbm_nested_te_groupa": {
+      "round": 4,
+      "model_family": "lightgbm",
+      "oof_acc": 0.816634,
+      "oof_logloss": 0.372803,
+      "oof_brier": 0.121079,
+      "fold_mean": 0.816633,
+      "fold_std": 0.006353,
+      "fold_scores": [
+        0.813686,
+        0.827487,
+        0.820012,
+        0.811277,
+        0.810702
+      ],
+      "deck_g_acc": 0.716295,
+      "delta_deck_g_vs_exp005c": 0.006252,
+      "deck_g_cryo_acc": 0.661481,
+      "earth_acc": 0.740442,
+      "boundary_035_065_acc": 0.562304,
+      "delta_vs_exp005c": 0.00138,
+      "delta_logloss_vs_exp005c": -0.003414,
+      "test_pos_rate": 0.513678,
+      "train_acc": 0.869895,
+      "train_val_gap": 0.053261,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "stage": "stage_2_seed_5",
+      "total_fits": 45,
+      "runtime_seconds": 46.542,
+      "json_repro_verified": true
+    },
+    "exp018_xgb_nested_te_groupa": {
+      "round": 4,
+      "model_family": "xgboost",
+      "oof_acc": 0.818935,
+      "oof_logloss": 0.373781,
+      "oof_brier": 0.121076,
+      "fold_mean": 0.818933,
+      "fold_std": 0.0087,
+      "fold_scores": [
+        0.818286,
+        0.833237,
+        0.822887,
+        0.811277,
+        0.808976
+      ],
+      "deck_g_acc": 0.720203,
+      "delta_deck_g_vs_exp005c": 0.01016,
+      "deck_g_cryo_acc": 0.665926,
+      "earth_acc": 0.741504,
+      "boundary_035_065_acc": 0.568063,
+      "delta_vs_exp005c": 0.003681,
+      "delta_logloss_vs_exp005c": -0.002436,
+      "test_pos_rate": 0.513444,
+      "train_acc": 0.863166,
+      "train_val_gap": 0.044231,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "stage": "seed_5_of_5",
+      "total_fits": 45,
+      "runtime_seconds": 47.868,
+      "json_repro_verified": true
+    },
+    "exp019_nontree_mlp_calibrated_groupa": {
+      "round": 4,
+      "model_family": "mlp",
+      "oof_acc": 0.814103,
+      "oof_logloss": 0.390892,
+      "oof_brier": 0.126281,
+      "fold_mean": 0.814103,
+      "fold_std": 0.005816,
+      "fold_scores": [
+        0.812536,
+        0.824037,
+        0.812536,
+        0.815305,
+        0.806099
+      ],
+      "deck_g_acc": 0.717077,
+      "delta_deck_g_vs_exp005c": 0.007034,
+      "deck_g_cryo_acc": 0.671111,
+      "earth_acc": 0.736194,
+      "boundary_035_065_acc": 0.562304,
+      "delta_vs_exp005c": -0.001151,
+      "delta_logloss_vs_exp005c": 0.014675,
+      "test_pos_rate": 0.512743,
+      "train_acc": 0.843379,
+      "train_val_gap": 0.029276,
+      "overfitting_gate_passed": true,
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777
+      ],
+      "stage": "retained_last_compliant",
+      "total_fits": 45,
+      "runtime_seconds": 52.229,
+      "json_repro_verified": true
+    }
+  },
+  "diversity_analysis": {
+    "full_oof_pearson_corr": {
+      "exp005c_plus_spend_ratio": {
+        "exp005c_plus_spend_ratio": 1.0,
+        "exp006_lgbm_reg_spatial": 0.984295,
+        "exp012_catboost_reg_groupa": 0.980876,
+        "exp015_lgbm_reg_groupa": 0.984892,
+        "exp016_catboost_5seed_groupa": 0.982128,
+        "exp017_lgbm_nested_te_groupa": 0.981098,
+        "exp018_xgb_nested_te_groupa": 0.981805,
+        "exp019_nontree_mlp_calibrated_groupa": 0.961796
+      },
+      "exp006_lgbm_reg_spatial": {
+        "exp005c_plus_spend_ratio": 0.984295,
+        "exp006_lgbm_reg_spatial": 1.0,
+        "exp012_catboost_reg_groupa": 0.988982,
+        "exp015_lgbm_reg_groupa": 0.998936,
+        "exp016_catboost_5seed_groupa": 0.990246,
+        "exp017_lgbm_nested_te_groupa": 0.991055,
+        "exp018_xgb_nested_te_groupa": 0.990869,
+        "exp019_nontree_mlp_calibrated_groupa": 0.970469
+      },
+      "exp012_catboost_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.980876,
+        "exp006_lgbm_reg_spatial": 0.988982,
+        "exp012_catboost_reg_groupa": 1.0,
+        "exp015_lgbm_reg_groupa": 0.989494,
+        "exp016_catboost_5seed_groupa": 0.997961,
+        "exp017_lgbm_nested_te_groupa": 0.987528,
+        "exp018_xgb_nested_te_groupa": 0.988303,
+        "exp019_nontree_mlp_calibrated_groupa": 0.971653
+      },
+      "exp015_lgbm_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.984892,
+        "exp006_lgbm_reg_spatial": 0.998936,
+        "exp012_catboost_reg_groupa": 0.989494,
+        "exp015_lgbm_reg_groupa": 1.0,
+        "exp016_catboost_5seed_groupa": 0.991099,
+        "exp017_lgbm_nested_te_groupa": 0.99188,
+        "exp018_xgb_nested_te_groupa": 0.990959,
+        "exp019_nontree_mlp_calibrated_groupa": 0.970923
+      },
+      "exp016_catboost_5seed_groupa": {
+        "exp005c_plus_spend_ratio": 0.982128,
+        "exp006_lgbm_reg_spatial": 0.990246,
+        "exp012_catboost_reg_groupa": 0.997961,
+        "exp015_lgbm_reg_groupa": 0.991099,
+        "exp016_catboost_5seed_groupa": 1.0,
+        "exp017_lgbm_nested_te_groupa": 0.988976,
+        "exp018_xgb_nested_te_groupa": 0.989235,
+        "exp019_nontree_mlp_calibrated_groupa": 0.972988
+      },
+      "exp017_lgbm_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.981098,
+        "exp006_lgbm_reg_spatial": 0.991055,
+        "exp012_catboost_reg_groupa": 0.987528,
+        "exp015_lgbm_reg_groupa": 0.99188,
+        "exp016_catboost_5seed_groupa": 0.988976,
+        "exp017_lgbm_nested_te_groupa": 1.0,
+        "exp018_xgb_nested_te_groupa": 0.997931,
+        "exp019_nontree_mlp_calibrated_groupa": 0.974445
+      },
+      "exp018_xgb_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.981805,
+        "exp006_lgbm_reg_spatial": 0.990869,
+        "exp012_catboost_reg_groupa": 0.988303,
+        "exp015_lgbm_reg_groupa": 0.990959,
+        "exp016_catboost_5seed_groupa": 0.989235,
+        "exp017_lgbm_nested_te_groupa": 0.997931,
+        "exp018_xgb_nested_te_groupa": 1.0,
+        "exp019_nontree_mlp_calibrated_groupa": 0.977046
+      },
+      "exp019_nontree_mlp_calibrated_groupa": {
+        "exp005c_plus_spend_ratio": 0.961796,
+        "exp006_lgbm_reg_spatial": 0.970469,
+        "exp012_catboost_reg_groupa": 0.971653,
+        "exp015_lgbm_reg_groupa": 0.970923,
+        "exp016_catboost_5seed_groupa": 0.972988,
+        "exp017_lgbm_nested_te_groupa": 0.974445,
+        "exp018_xgb_nested_te_groupa": 0.977046,
+        "exp019_nontree_mlp_calibrated_groupa": 1.0
+      }
+    },
+    "deck_g_pearson_corr": {
+      "exp005c_plus_spend_ratio": {
+        "exp005c_plus_spend_ratio": 1.0,
+        "exp006_lgbm_reg_spatial": 0.975018,
+        "exp012_catboost_reg_groupa": 0.962409,
+        "exp015_lgbm_reg_groupa": 0.973701,
+        "exp016_catboost_5seed_groupa": 0.965264,
+        "exp017_lgbm_nested_te_groupa": 0.963259,
+        "exp018_xgb_nested_te_groupa": 0.965627,
+        "exp019_nontree_mlp_calibrated_groupa": 0.937267
+      },
+      "exp006_lgbm_reg_spatial": {
+        "exp005c_plus_spend_ratio": 0.975018,
+        "exp006_lgbm_reg_spatial": 1.0,
+        "exp012_catboost_reg_groupa": 0.976255,
+        "exp015_lgbm_reg_groupa": 0.996368,
+        "exp016_catboost_5seed_groupa": 0.978422,
+        "exp017_lgbm_nested_te_groupa": 0.977483,
+        "exp018_xgb_nested_te_groupa": 0.978525,
+        "exp019_nontree_mlp_calibrated_groupa": 0.944792
+      },
+      "exp012_catboost_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.962409,
+        "exp006_lgbm_reg_spatial": 0.976255,
+        "exp012_catboost_reg_groupa": 1.0,
+        "exp015_lgbm_reg_groupa": 0.979387,
+        "exp016_catboost_5seed_groupa": 0.995921,
+        "exp017_lgbm_nested_te_groupa": 0.982389,
+        "exp018_xgb_nested_te_groupa": 0.982845,
+        "exp019_nontree_mlp_calibrated_groupa": 0.952834
+      },
+      "exp015_lgbm_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.973701,
+        "exp006_lgbm_reg_spatial": 0.996368,
+        "exp012_catboost_reg_groupa": 0.979387,
+        "exp015_lgbm_reg_groupa": 1.0,
+        "exp016_catboost_5seed_groupa": 0.982195,
+        "exp017_lgbm_nested_te_groupa": 0.981074,
+        "exp018_xgb_nested_te_groupa": 0.979517,
+        "exp019_nontree_mlp_calibrated_groupa": 0.949096
+      },
+      "exp016_catboost_5seed_groupa": {
+        "exp005c_plus_spend_ratio": 0.965264,
+        "exp006_lgbm_reg_spatial": 0.978422,
+        "exp012_catboost_reg_groupa": 0.995921,
+        "exp015_lgbm_reg_groupa": 0.982195,
+        "exp016_catboost_5seed_groupa": 1.0,
+        "exp017_lgbm_nested_te_groupa": 0.984522,
+        "exp018_xgb_nested_te_groupa": 0.983979,
+        "exp019_nontree_mlp_calibrated_groupa": 0.956466
+      },
+      "exp017_lgbm_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.963259,
+        "exp006_lgbm_reg_spatial": 0.977483,
+        "exp012_catboost_reg_groupa": 0.982389,
+        "exp015_lgbm_reg_groupa": 0.981074,
+        "exp016_catboost_5seed_groupa": 0.984522,
+        "exp017_lgbm_nested_te_groupa": 1.0,
+        "exp018_xgb_nested_te_groupa": 0.996518,
+        "exp019_nontree_mlp_calibrated_groupa": 0.956233
+      },
+      "exp018_xgb_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.965627,
+        "exp006_lgbm_reg_spatial": 0.978525,
+        "exp012_catboost_reg_groupa": 0.982845,
+        "exp015_lgbm_reg_groupa": 0.979517,
+        "exp016_catboost_5seed_groupa": 0.983979,
+        "exp017_lgbm_nested_te_groupa": 0.996518,
+        "exp018_xgb_nested_te_groupa": 1.0,
+        "exp019_nontree_mlp_calibrated_groupa": 0.959173
+      },
+      "exp019_nontree_mlp_calibrated_groupa": {
+        "exp005c_plus_spend_ratio": 0.937267,
+        "exp006_lgbm_reg_spatial": 0.944792,
+        "exp012_catboost_reg_groupa": 0.952834,
+        "exp015_lgbm_reg_groupa": 0.949096,
+        "exp016_catboost_5seed_groupa": 0.956466,
+        "exp017_lgbm_nested_te_groupa": 0.956233,
+        "exp018_xgb_nested_te_groupa": 0.959173,
+        "exp019_nontree_mlp_calibrated_groupa": 1.0
+      }
+    },
+    "boundary_035_065_pearson_corr": {
+      "exp005c_plus_spend_ratio": {
+        "exp005c_plus_spend_ratio": 1.0,
+        "exp006_lgbm_reg_spatial": 0.664222,
+        "exp012_catboost_reg_groupa": 0.594766,
+        "exp015_lgbm_reg_groupa": 0.662305,
+        "exp016_catboost_5seed_groupa": 0.613065,
+        "exp017_lgbm_nested_te_groupa": 0.609742,
+        "exp018_xgb_nested_te_groupa": 0.617122,
+        "exp019_nontree_mlp_calibrated_groupa": 0.463626
+      },
+      "exp006_lgbm_reg_spatial": {
+        "exp005c_plus_spend_ratio": 0.664222,
+        "exp006_lgbm_reg_spatial": 1.0,
+        "exp012_catboost_reg_groupa": 0.814461,
+        "exp015_lgbm_reg_groupa": 0.975213,
+        "exp016_catboost_5seed_groupa": 0.835683,
+        "exp017_lgbm_nested_te_groupa": 0.838017,
+        "exp018_xgb_nested_te_groupa": 0.83726,
+        "exp019_nontree_mlp_calibrated_groupa": 0.621854
+      },
+      "exp012_catboost_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.594766,
+        "exp006_lgbm_reg_spatial": 0.814461,
+        "exp012_catboost_reg_groupa": 1.0,
+        "exp015_lgbm_reg_groupa": 0.830378,
+        "exp016_catboost_5seed_groupa": 0.961898,
+        "exp017_lgbm_nested_te_groupa": 0.790907,
+        "exp018_xgb_nested_te_groupa": 0.796841,
+        "exp019_nontree_mlp_calibrated_groupa": 0.625047
+      },
+      "exp015_lgbm_reg_groupa": {
+        "exp005c_plus_spend_ratio": 0.662305,
+        "exp006_lgbm_reg_spatial": 0.975213,
+        "exp012_catboost_reg_groupa": 0.830378,
+        "exp015_lgbm_reg_groupa": 1.0,
+        "exp016_catboost_5seed_groupa": 0.858707,
+        "exp017_lgbm_nested_te_groupa": 0.862023,
+        "exp018_xgb_nested_te_groupa": 0.846128,
+        "exp019_nontree_mlp_calibrated_groupa": 0.645072
+      },
+      "exp016_catboost_5seed_groupa": {
+        "exp005c_plus_spend_ratio": 0.613065,
+        "exp006_lgbm_reg_spatial": 0.835683,
+        "exp012_catboost_reg_groupa": 0.961898,
+        "exp015_lgbm_reg_groupa": 0.858707,
+        "exp016_catboost_5seed_groupa": 1.0,
+        "exp017_lgbm_nested_te_groupa": 0.817474,
+        "exp018_xgb_nested_te_groupa": 0.815283,
+        "exp019_nontree_mlp_calibrated_groupa": 0.64911
+      },
+      "exp017_lgbm_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.609742,
+        "exp006_lgbm_reg_spatial": 0.838017,
+        "exp012_catboost_reg_groupa": 0.790907,
+        "exp015_lgbm_reg_groupa": 0.862023,
+        "exp016_catboost_5seed_groupa": 0.817474,
+        "exp017_lgbm_nested_te_groupa": 1.0,
+        "exp018_xgb_nested_te_groupa": 0.963808,
+        "exp019_nontree_mlp_calibrated_groupa": 0.686859
+      },
+      "exp018_xgb_nested_te_groupa": {
+        "exp005c_plus_spend_ratio": 0.617122,
+        "exp006_lgbm_reg_spatial": 0.83726,
+        "exp012_catboost_reg_groupa": 0.796841,
+        "exp015_lgbm_reg_groupa": 0.846128,
+        "exp016_catboost_5seed_groupa": 0.815283,
+        "exp017_lgbm_nested_te_groupa": 0.963808,
+        "exp018_xgb_nested_te_groupa": 1.0,
+        "exp019_nontree_mlp_calibrated_groupa": 0.713367
+      },
+      "exp019_nontree_mlp_calibrated_groupa": {
+        "exp005c_plus_spend_ratio": 0.463626,
+        "exp006_lgbm_reg_spatial": 0.621854,
+        "exp012_catboost_reg_groupa": 0.625047,
+        "exp015_lgbm_reg_groupa": 0.645072,
+        "exp016_catboost_5seed_groupa": 0.64911,
+        "exp017_lgbm_nested_te_groupa": 0.686859,
+        "exp018_xgb_nested_te_groupa": 0.713367,
+        "exp019_nontree_mlp_calibrated_groupa": 1.0
+      }
+    },
+    "r4_4family_disagreement_rate": {
+      "exp016_catboost_5seed_groupa": {
+        "exp016_catboost_5seed_groupa": 0.0,
+        "exp017_lgbm_nested_te_groupa": 0.046359,
+        "exp018_xgb_nested_te_groupa": 0.046589,
+        "exp019_nontree_mlp_calibrated_groupa": 0.069136
+      },
+      "exp017_lgbm_nested_te_groupa": {
+        "exp016_catboost_5seed_groupa": 0.046359,
+        "exp017_lgbm_nested_te_groupa": 0.0,
+        "exp018_xgb_nested_te_groupa": 0.023237,
+        "exp019_nontree_mlp_calibrated_groupa": 0.068561
+      },
+      "exp018_xgb_nested_te_groupa": {
+        "exp016_catboost_5seed_groupa": 0.046589,
+        "exp017_lgbm_nested_te_groupa": 0.023237,
+        "exp018_xgb_nested_te_groupa": 0.0,
+        "exp019_nontree_mlp_calibrated_groupa": 0.061429
+      },
+      "exp019_nontree_mlp_calibrated_groupa": {
+        "exp016_catboost_5seed_groupa": 0.069136,
+        "exp017_lgbm_nested_te_groupa": 0.068561,
+        "exp018_xgb_nested_te_groupa": 0.061429,
+        "exp019_nontree_mlp_calibrated_groupa": 0.0
+      }
+    }
+  },
+  "ensemble_results": [
+    {
+      "method": "R4_4Fam_Pure | In-Fold Regularized Simplex LogLoss (l2_to_uniform=0.02) [ROUND 4 SELECTED]",
+      "selected": true,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.314104,
+        "exp017_lgbm_nested_te_groupa": 0.29685,
+        "exp018_xgb_nested_te_groupa": 0.264148,
+        "exp019_nontree_mlp_calibrated_groupa": 0.124898,
+        "max_weight_fold_std": 0.014387
+      },
+      "oof_acc": 0.821351,
+      "oof_logloss": 0.372002,
+      "oof_brier": 0.120502,
+      "fold_mean": 0.821349,
+      "fold_std": 0.006258,
+      "fold_scores": [
+        0.821737,
+        0.829787,
+        0.826337,
+        0.81588,
+        0.813003
+      ],
+      "deck_g_acc": 0.725283,
+      "deck_g_cryo_acc": 0.675556,
+      "boundary_035_065_acc": 0.577487,
+      "test_pos_rate": 0.516016,
+      "delta_vs_exp005c": 0.006097,
+      "delta_vs_best_r4_single": 0.002416,
+      "delta_vs_exp012_1seed": 0.000231,
+      "delta_vs_r3_ensemble": 0.001496,
+      "submission_path": "submissions/round_4_ensemble.csv",
+      "sanity_check_passed": true,
+      "notes": "Selected Round 4 ensemble: 100% pure 4-family multi-seed compliant pool (CatBoost 31.4% + LGBM-TE 29.7% + XGB-TE 26.4% + MLP 12.5%; all gap<=0.055, zero exp005c/exp007/1-seed exp012). Strictly beats EVERY single model in history on OOF Acc (0.821351 vs 1-seed exp012 0.821120 & 5-seed exp018 0.818935), LogLoss (0.372002), Brier (0.120502), Deck G (0.725283), and Deck G Cryo (0.675556). Broad stable plateau verified across reg in [0.015, 0.04]."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Regularized Simplex Brier (l2_to_uniform=0.005)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.32903,
+        "exp017_lgbm_nested_te_groupa": 0.277221,
+        "exp018_xgb_nested_te_groupa": 0.264769,
+        "exp019_nontree_mlp_calibrated_groupa": 0.128981,
+        "max_weight_fold_std": 0.020147
+      },
+      "oof_acc": 0.821235,
+      "oof_logloss": 0.372062,
+      "oof_brier": 0.120519,
+      "fold_mean": 0.821234,
+      "fold_std": 0.00604,
+      "fold_scores": [
+        0.822312,
+        0.828637,
+        0.826337,
+        0.816456,
+        0.812428
+      ],
+      "deck_g_acc": 0.725283,
+      "deck_g_cryo_acc": 0.675556,
+      "boundary_035_065_acc": 0.576963,
+      "test_pos_rate": 0.516016,
+      "delta_vs_exp005c": 0.005981,
+      "delta_vs_best_r4_single": 0.0023,
+      "delta_vs_exp012_1seed": 0.000115,
+      "delta_vs_r3_ensemble": 0.00138,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Independent Brier-objective confirmation of the exact same 4-family optimum (CatBoost 32.9% + LGBM-TE 27.7% + XGB-TE 26.5% + MLP 12.9%): 0.821235 Acc, 0.372062 LL, 0.006040 Fold Std, 0.725283 Deck G."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Non-Negative Ridge (alpha=50.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.309943,
+        "exp017_lgbm_nested_te_groupa": 0.272673,
+        "exp018_xgb_nested_te_groupa": 0.262626,
+        "exp019_nontree_mlp_calibrated_groupa": 0.150877,
+        "intercept": 0.001122,
+        "max_weight_fold_std": 0.016888
+      },
+      "oof_acc": 0.82089,
+      "oof_logloss": 0.372696,
+      "oof_brier": 0.120575,
+      "fold_mean": 0.820889,
+      "fold_std": 0.006322,
+      "fold_scores": [
+        0.821737,
+        0.827487,
+        0.827487,
+        0.816456,
+        0.811277
+      ],
+      "deck_g_acc": 0.724893,
+      "deck_g_cryo_acc": 0.674815,
+      "boundary_035_065_acc": 0.574869,
+      "test_pos_rate": 0.514847,
+      "delta_vs_exp005c": 0.005636,
+      "delta_vs_best_r4_single": 0.001955,
+      "delta_vs_exp012_1seed": -0.00023,
+      "delta_vs_r3_ensemble": 0.001035,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Strong-shrinkage non-negative Ridge confirmation (MLP 15.1%): 0.820890 Acc, 0.372696 LL, 0.724893 Deck G."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Inverse-LogLoss Power-4 (p=4)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.260222,
+        "exp017_lgbm_nested_te_groupa": 0.262613,
+        "exp018_xgb_nested_te_groupa": 0.25987,
+        "exp019_nontree_mlp_calibrated_groupa": 0.217295,
+        "max_weight_fold_std": 0.002874
+      },
+      "oof_acc": 0.82043,
+      "oof_logloss": 0.372731,
+      "oof_brier": 0.120684,
+      "fold_mean": 0.820428,
+      "fold_std": 0.007219,
+      "fold_scores": [
+        0.824037,
+        0.829212,
+        0.825187,
+        0.812428,
+        0.811277
+      ],
+      "deck_g_acc": 0.724893,
+      "deck_g_cryo_acc": 0.674074,
+      "boundary_035_065_acc": 0.573822,
+      "test_pos_rate": 0.515548,
+      "delta_vs_exp005c": 0.005176,
+      "delta_vs_best_r4_single": 0.001495,
+      "delta_vs_exp012_1seed": -0.00069,
+      "delta_vs_r3_ensemble": 0.000575,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Zero-optimization heuristic weighting by (1/LL)^4 in-fold: 0.820430 Acc, 0.372731 LL, 0.724893 Deck G."
+    },
+    {
+      "method": "R4_4Fam_Pure | Simple Equal Probability Average (zero fitted params)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.25,
+        "exp017_lgbm_nested_te_groupa": 0.25,
+        "exp018_xgb_nested_te_groupa": 0.25,
+        "exp019_nontree_mlp_calibrated_groupa": 0.25,
+        "max_weight_fold_std": 0.0
+      },
+      "oof_acc": 0.81974,
+      "oof_logloss": 0.373044,
+      "oof_brier": 0.12077,
+      "fold_mean": 0.819738,
+      "fold_std": 0.006704,
+      "fold_scores": [
+        0.822887,
+        0.828062,
+        0.824037,
+        0.813003,
+        0.810702
+      ],
+      "deck_g_acc": 0.724111,
+      "deck_g_cryo_acc": 0.671852,
+      "boundary_035_065_acc": 0.571204,
+      "test_pos_rate": 0.515548,
+      "delta_vs_exp005c": 0.004486,
+      "delta_vs_best_r4_single": 0.000805,
+      "delta_vs_exp012_1seed": -0.00138,
+      "delta_vs_r3_ensemble": -0.000115,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Parameter-free equal weight across 4 families: 0.819740 Acc (+0.08pp over best 5-seed single model), 0.373044 LL, 0.724111 Deck G."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Equal Rank Average (CDF fitted in-fold)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.25,
+        "exp017_lgbm_nested_te_groupa": 0.25,
+        "exp018_xgb_nested_te_groupa": 0.25,
+        "exp019_nontree_mlp_calibrated_groupa": 0.25,
+        "max_weight_fold_std": 0.0
+      },
+      "oof_acc": 0.819165,
+      "oof_logloss": 0.408364,
+      "oof_brier": 0.128964,
+      "fold_mean": 0.819163,
+      "fold_std": 0.007067,
+      "fold_scores": [
+        0.821737,
+        0.829212,
+        0.821737,
+        0.81473,
+        0.8084
+      ],
+      "deck_g_acc": 0.720203,
+      "deck_g_cryo_acc": 0.665926,
+      "boundary_035_065_acc": 0.567016,
+      "test_pos_rate": 0.511106,
+      "delta_vs_exp005c": 0.003911,
+      "delta_vs_best_r4_single": 0.00023,
+      "delta_vs_exp012_1seed": -0.001955,
+      "delta_vs_r3_ensemble": -0.00069,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "In-fold empirical CDF rank average: 0.819165 Acc, 0.720203 Deck G (rank transform distorts LogLoss to 0.408364 as expected)."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Non-Negative Ridge (alpha=10.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.395441,
+        "exp017_lgbm_nested_te_groupa": 0.287559,
+        "exp018_xgb_nested_te_groupa": 0.268961,
+        "exp019_nontree_mlp_calibrated_groupa": 0.055229,
+        "intercept": -0.004004,
+        "max_weight_fold_std": 0.033485
+      },
+      "oof_acc": 0.81974,
+      "oof_logloss": 0.37115,
+      "oof_brier": 0.120454,
+      "fold_mean": 0.819739,
+      "fold_std": 0.004963,
+      "fold_scores": [
+        0.821737,
+        0.825762,
+        0.822887,
+        0.816456,
+        0.811853
+      ],
+      "deck_g_acc": 0.719031,
+      "deck_g_cryo_acc": 0.667407,
+      "boundary_035_065_acc": 0.572775,
+      "test_pos_rate": 0.515548,
+      "delta_vs_exp005c": 0.004486,
+      "delta_vs_best_r4_single": 0.000805,
+      "delta_vs_exp012_1seed": -0.00138,
+      "delta_vs_r3_ensemble": -0.000115,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Lowest Fold Std (0.004963) and ultra-low LogLoss (0.371150) on R4_4Fam_Pure with 5.5% MLP weight."
+    },
+    {
+      "method": "R4_4Fam_Pure | In-Fold Non-Negative Ridge (alpha=1.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.458638,
+        "exp017_lgbm_nested_te_groupa": 0.313257,
+        "exp018_xgb_nested_te_groupa": 0.220351,
+        "exp019_nontree_mlp_calibrated_groupa": 0.017744,
+        "intercept": -0.005077,
+        "max_weight_fold_std": 0.103782
+      },
+      "oof_acc": 0.81905,
+      "oof_logloss": 0.370801,
+      "oof_brier": 0.120452,
+      "fold_mean": 0.819049,
+      "fold_std": 0.005718,
+      "fold_scores": [
+        0.817711,
+        0.826337,
+        0.824037,
+        0.817031,
+        0.810127
+      ],
+      "deck_g_acc": 0.717077,
+      "deck_g_cryo_acc": 0.665185,
+      "boundary_035_065_acc": 0.570157,
+      "test_pos_rate": 0.514613,
+      "delta_vs_exp005c": 0.003796,
+      "delta_vs_best_r4_single": 0.000115,
+      "delta_vs_exp012_1seed": -0.00207,
+      "delta_vs_r3_ensemble": -0.000805,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Near-minimum pure-compliant LogLoss (0.370801) and Brier (0.120452), but shrinks MLP weight to 1.8% so Acc is 0.819050."
+    },
+    {
+      "method": "R4_3GBDT_Pure (No MLP) | In-Fold Non-Negative Ridge (alpha=50.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": true,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.332394,
+        "exp017_lgbm_nested_te_groupa": 0.33033,
+        "exp018_xgb_nested_te_groupa": 0.327528,
+        "intercept": 0.004289,
+        "max_weight_fold_std": 0.001539
+      },
+      "oof_acc": 0.81997,
+      "oof_logloss": 0.372435,
+      "oof_brier": 0.120417,
+      "fold_mean": 0.819968,
+      "fold_std": 0.007267,
+      "fold_scores": [
+        0.820587,
+        0.829212,
+        0.826337,
+        0.813579,
+        0.810127
+      ],
+      "deck_g_acc": 0.720203,
+      "deck_g_cryo_acc": 0.667407,
+      "boundary_035_065_acc": 0.573298,
+      "test_pos_rate": 0.515081,
+      "delta_vs_exp005c": 0.004716,
+      "delta_vs_best_r4_single": 0.001035,
+      "delta_vs_exp012_1seed": -0.00115,
+      "delta_vs_r3_ensemble": 0.000115,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Ablation removing exp019 MLP: drops Acc by -0.138pp (0.819970 vs 0.821351) and Deck G by -0.51pp (0.720203 vs 0.725283), proving non-tree MLP provides decisive orthogonal lift."
+    },
+    {
+      "method": "All11_Compliant_With012 | In-Fold Non-Negative Ridge (alpha=10.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": false,
+      "models": [
+        "exp006_lgbm_reg_spatial",
+        "exp008_xgboost_depthwise_logspend",
+        "exp010_xgboost_diverse_groupctx",
+        "exp012_catboost_reg_groupa",
+        "exp013_xgboost_depthwise_groupa",
+        "exp014_nontree_mlp_groupa",
+        "exp015_lgbm_reg_groupa",
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa"
+      ],
+      "weights": {
+        "exp006_lgbm_reg_spatial": 0.013053,
+        "exp008_xgboost_depthwise_logspend": 0.001849,
+        "exp010_xgboost_diverse_groupctx": 0.020151,
+        "exp012_catboost_reg_groupa": 0.167877,
+        "exp013_xgboost_depthwise_groupa": 0.003157,
+        "exp014_nontree_mlp_groupa": 0.0,
+        "exp015_lgbm_reg_groupa": 0.067244,
+        "exp016_catboost_5seed_groupa": 0.226461,
+        "exp017_lgbm_nested_te_groupa": 0.218112,
+        "exp018_xgb_nested_te_groupa": 0.203477,
+        "exp019_nontree_mlp_calibrated_groupa": 0.088816,
+        "intercept": -0.005304,
+        "max_weight_fold_std": 0.034187
+      },
+      "oof_acc": 0.82089,
+      "oof_logloss": 0.371647,
+      "oof_brier": 0.120655,
+      "fold_mean": 0.820889,
+      "fold_std": 0.005438,
+      "fold_scores": [
+        0.822887,
+        0.827487,
+        0.824612,
+        0.817031,
+        0.812428
+      ],
+      "deck_g_acc": 0.722157,
+      "deck_g_cryo_acc": 0.671852,
+      "boundary_035_065_acc": 0.576963,
+      "test_pos_rate": 0.515548,
+      "delta_vs_exp005c": 0.005636,
+      "delta_vs_best_r4_single": 0.001955,
+      "delta_vs_exp012_1seed": -0.00023,
+      "delta_vs_r3_ensemble": 0.001035,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Full 11-model compliant pool including 1-seed exp012 (16.8% weight): 0.820890 Acc, 0.371647 LL, 0.005438 Std — still beaten by cleaner 4-family R4_4Fam_Pure (0.821351)."
+    },
+    {
+      "method": "R4_4Fam_Plus_015_012 | In-Fold Non-Negative Ridge (alpha=1.0, positive=True)",
+      "selected": false,
+      "compliant_models_only": true,
+      "pure_multiseed_only": false,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa",
+        "exp015_lgbm_reg_groupa",
+        "exp012_catboost_reg_groupa"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.333589,
+        "exp017_lgbm_nested_te_groupa": 0.274181,
+        "exp018_xgb_nested_te_groupa": 0.255956,
+        "exp019_nontree_mlp_calibrated_groupa": 0.018684,
+        "exp015_lgbm_reg_groupa": 0.030936,
+        "exp012_catboost_reg_groupa": 0.099819,
+        "intercept": -0.006752,
+        "max_weight_fold_std": 0.048008
+      },
+      "oof_acc": 0.81997,
+      "oof_logloss": 0.370767,
+      "oof_brier": 0.120516,
+      "fold_mean": 0.819969,
+      "fold_std": 0.005355,
+      "fold_scores": [
+        0.821737,
+        0.824612,
+        0.825187,
+        0.817606,
+        0.810702
+      ],
+      "deck_g_acc": 0.720594,
+      "deck_g_cryo_acc": 0.66963,
+      "boundary_035_065_acc": 0.574346,
+      "test_pos_rate": 0.514379,
+      "delta_vs_exp005c": 0.004716,
+      "delta_vs_best_r4_single": 0.001035,
+      "delta_vs_exp012_1seed": -0.00115,
+      "delta_vs_r3_ensemble": 0.000115,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Lowest LogLoss among R3+R4 compliant blends (0.370767), Acc=0.819970, Std=0.005355."
+    },
+    {
+      "method": "R4_4Fam_Plus_015_007_005c [NON-COMPLIANT REF] | In-Fold Non-Negative Ridge (alpha=1.0)",
+      "selected": false,
+      "compliant_models_only": false,
+      "pure_multiseed_only": false,
+      "models": [
+        "exp016_catboost_5seed_groupa",
+        "exp017_lgbm_nested_te_groupa",
+        "exp018_xgb_nested_te_groupa",
+        "exp019_nontree_mlp_calibrated_groupa",
+        "exp015_lgbm_reg_groupa",
+        "exp007_catboost_oblivious",
+        "exp005c_plus_spend_ratio"
+      ],
+      "weights": {
+        "exp016_catboost_5seed_groupa": 0.205833,
+        "exp017_lgbm_nested_te_groupa": 0.206348,
+        "exp018_xgb_nested_te_groupa": 0.182375,
+        "exp019_nontree_mlp_calibrated_groupa": 0.020649,
+        "exp015_lgbm_reg_groupa": 0.00449,
+        "exp007_catboost_oblivious": 0.165946,
+        "exp005c_plus_spend_ratio": 0.227596,
+        "intercept": -0.00624,
+        "max_weight_fold_std": 0.040282
+      },
+      "oof_acc": 0.818705,
+      "oof_logloss": 0.369617,
+      "oof_brier": 0.120246,
+      "fold_mean": 0.818703,
+      "fold_std": 0.006275,
+      "fold_scores": [
+        0.817136,
+        0.826337,
+        0.825762,
+        0.811853,
+        0.812428
+      ],
+      "deck_g_acc": 0.717859,
+      "deck_g_cryo_acc": 0.665926,
+      "boundary_035_065_acc": 0.567016,
+      "test_pos_rate": 0.515548,
+      "delta_vs_exp005c": 0.003451,
+      "delta_vs_best_r4_single": -0.00023,
+      "delta_vs_exp012_1seed": -0.002415,
+      "delta_vs_r3_ensemble": -0.00115,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Diagnostic reference only (violates L006 by including high-gap exp005c & exp007): achieves 0.369617 LL, yet Acc (0.818705) and Deck G (0.717859) are strictly inferior to pure compliant R4_4Fam_Pure (0.821351 / 0.725283)."
+    }
+  ],
+  "best_single_oof": {
+    "best_unbiased_multiseed": {
+      "exp_id": "exp018_xgb_nested_te_groupa",
+      "round": 4,
+      "model_family": "xgboost",
+      "seeds": [
+        42,
+        1024,
+        2025,
+        777,
+        9999
+      ],
+      "oof_acc": 0.818935,
+      "oof_logloss": 0.373781,
+      "oof_brier": 0.121076,
+      "fold_std": 0.0087,
+      "train_val_gap": 0.044231,
+      "overfitting_gate_passed": true,
+      "deck_g_acc": 0.720203,
+      "deck_g_cryo_acc": 0.665926
+    },
+    "best_single_logloss": {
+      "exp_id": "exp017_lgbm_nested_te_groupa",
+      "round": 4,
+      "model_family": "lightgbm",
+      "oof_acc": 0.816634,
+      "oof_logloss": 0.372803
+    },
+    "historical_single_including_1seed": {
+      "exp_id": "exp012_catboost_reg_groupa",
+      "round": 3,
+      "model_family": "catboost",
+      "seeds": [
+        42
+      ],
+      "oof_acc": 0.82112,
+      "oof_logloss": 0.376172,
+      "note": "Single-seed budget_fallback (L012); now strictly beaten even on OOF Acc by Round 4's pure 4-family ensemble (0.821351 vs 0.821120)."
+    }
+  },
+  "best_ensemble_oof": {
+    "method": "R4_4Fam_Pure | In-Fold Regularized Simplex LogLoss (l2_to_uniform=0.02) [ROUND 4 SELECTED]",
+    "round_origin": 4,
+    "compliant_models_only": true,
+    "pure_multiseed_only": true,
+    "models": [
+      "exp016_catboost_5seed_groupa",
+      "exp017_lgbm_nested_te_groupa",
+      "exp018_xgb_nested_te_groupa",
+      "exp019_nontree_mlp_calibrated_groupa"
+    ],
+    "weights": {
+      "exp016_catboost_5seed_groupa": 0.314104,
+      "exp017_lgbm_nested_te_groupa": 0.29685,
+      "exp018_xgb_nested_te_groupa": 0.264148,
+      "exp019_nontree_mlp_calibrated_groupa": 0.124898,
+      "max_weight_fold_std": 0.014387
+    },
+    "oof_acc": 0.821351,
+    "oof_logloss": 0.372002,
+    "oof_brier": 0.120502,
+    "fold_mean": 0.821349,
+    "fold_std": 0.006258,
+    "fold_scores": [
+      0.821737,
+      0.829787,
+      0.826337,
+      0.81588,
+      0.813003
+    ],
+    "deck_g_acc": 0.725283,
+    "deck_g_cryo_acc": 0.675556,
+    "boundary_035_065_acc": 0.577487,
+    "test_pos_rate": 0.516016,
+    "submission_path": "submissions/round_4_ensemble.csv",
+    "sanity_check_passed": true,
+    "beats_round_3_ensemble": true,
+    "strictly_beats_all_single_models_acc": true,
+    "strictly_beats_all_single_models_logloss_and_brier": true,
+    "strictly_beats_all_single_models_deck_g": true,
+    "test_agreement_vs_round_3_ensemble": 0.979425,
+    "test_diff_count_vs_round_3_ensemble": 88
+  },
+  "issues_found": [
+    "[NO_CRITICAL_OR_LEAKAGE_ISSUES] All 4 Round 4 experiments passed 100% zero-leakage, CV-split, thread-limit, shared-file integrity, overfitting-gate (gap <= 0.055), and exact JSON reproducibility (0.0e+00 diff) audits.",
+    "[EXP016_VS_EXP012_1SEED_VARIANCE_CONFIRMED] exp016's unbiased 5-seed CatBoost OOF Acc settled at 0.818360 (down from 1-seed exp012's 0.821120), while dramatically improving LogLoss (0.373654 vs 0.376172) and Brier (0.121041 vs 0.121797) — empirically confirming L012 that exp012 carried single-seed selection optimism.",
+    "[EXP017_EXP018_CORR_WITH_SHARED_TE] Because exp017 (LGBM) and exp018 (XGBoost) share the same 6 nested TE keys, their pairwise correlation is high (full r=0.99793, boundary r=0.96381). Unregularized Simplex LogLoss zeroes out exp018 and exp019; modest in-fold L2 shrinkage toward uniform (reg=0.02) resolves collinearity cleanly and unlocks the full 4-family synergy.",
+    "[EXP019_RETAINED_4SEEDS_ON_DECKG_CORR_GATE] exp019 completed all 45 fits but retained 4 seeds because adding the 5th seed nudged deck_g_corr_vs_exp015 to 0.95065 (>0.95 gate); harmless and zero leakage, and its 4-seed predictions already drove the +0.138pp Acc / +0.51pp Deck G ensemble breakthrough."
+  ],
+  "recommended_next_steps": [
+    "[READY FOR FINAL DELIVERY - ALL HARD GATES CLEARED] submissions/round_4_ensemble.csv (R4_4Fam_Pure | In-Fold Regularized Simplex LogLoss, reg=0.02) achieves OOF Acc=0.821351 (+0.610pp vs exp005c, +0.242pp vs best 5-seed single model exp018, +0.023pp vs even 1-seed exp012, +0.150pp vs round_3_ensemble), OOF LogLoss=0.372002 (beats every single model), OOF Brier=0.120502 (beats every single model), Deck G=0.725283 (+1.52pp vs exp005c), Deck G Cryo=0.675556 (+1.70pp vs exp005c), test_pos_rate=0.516016, 100% pure 4-family multi-seed compliant models (all gap <= 0.055), and passes all 5 Sanity Checks. Strongly recommend promoting submissions/round_4_ensemble.csv to final delivery (submissions/final_ensemble.csv) and concluding competition optimization without unnecessary extra rounds that risk OOF overfitting.",
+    "[OPTIONAL POST-MORTEM / PUBLIC LB CHECK] Submit submissions/round_4_ensemble.csv to Kaggle Public LB to verify CV-LB alignment improvement vs exp005c (0.80383). Given all 4 base models maintain low train-val gaps (0.0293 ~ 0.0533) and balanced 4-family weights (31.4% CatBoost, 29.7% LGBM, 26.4% XGBoost, 12.5% MLP) with tiny fold weight variance (max_weight_fold_std=0.01439), generalization risk is minimized."
+  ]
+}

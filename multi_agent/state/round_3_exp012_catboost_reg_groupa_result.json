@@ -1,0 +1,206 @@
+{
+  "exp_id": "exp012_catboost_reg_groupa",
+  "round": 3,
+  "script_path": "src/exp012_catboost_reg_groupa.py",
+  "model_family": "catboost",
+  "status": "success",
+  "stage": "budget_fallback",
+  "selected_config": "R2",
+  "seeds": [
+    42
+  ],
+  "params": {
+    "loss_function": "Logloss",
+    "eval_metric": "Logloss",
+    "iterations": 2500,
+    "learning_rate": 0.03,
+    "early_stopping_rounds": 120,
+    "thread_count": 4,
+    "allow_writing_files": false,
+    "verbose": false,
+    "depth": 5,
+    "max_ctr_complexity": 2,
+    "one_hot_max_size": 12,
+    "grow_policy": "SymmetricTree",
+    "l2_leaf_reg": 22.0,
+    "rsm": 0.75,
+    "random_strength": 2.5,
+    "bagging_temperature": 0.9
+  },
+  "num_features": 32,
+  "notes": "GroupA, 10 native categoricals. Rank by 80% OOF + 20% Deck G accuracy within 0.0015 of best eligible LogLoss. Boundary fixed by exp005c.",
+  "oof_path": "outputs/exp012_catboost_reg_groupa_oof.npy",
+  "test_path": "outputs/exp012_catboost_reg_groupa_test.npy",
+  "ablation_summary": [
+    {
+      "config": "R0",
+      "seeds": [
+        42
+      ],
+      "params": {
+        "l2_leaf_reg": 20.0,
+        "rsm": 0.8,
+        "random_strength": 2.5,
+        "bagging_temperature": 0.9
+      },
+      "train_acc": 0.8628208746518924,
+      "oof_acc": 0.818589669849304,
+      "oof_logloss": 0.37536301614984957,
+      "train_val_gap": 0.04423120480258835,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.8185887819607185,
+      "fold_std": 0.005728798499387515,
+      "fold_scores": [
+        0.8154111558366878,
+        0.8280621046578494,
+        0.8200115008625647,
+        0.8187571921749137,
+        0.8107019562715765
+      ],
+      "test_pos_rate": 0.5071311667056347,
+      "deck_g_acc": 0.722547870261821,
+      "deck_g_cryo_acc": 0.6703703703703704,
+      "boundary_035_065_acc": 0.5717277486910994,
+      "oof_corr_vs_exp006": 0.988842396423866,
+      "boundary_035_065_corr_vs_exp006": 0.8108706892980054,
+      "deck_g_corr_vs_exp006": 0.9760678615013733,
+      "oof_corr_vs_exp007": 0.9959484877823005,
+      "boundary_035_065_corr_vs_exp007": 0.914288721711442,
+      "deck_g_corr_vs_exp007": 0.9893024166491179
+    },
+    {
+      "config": "R1",
+      "seeds": [
+        42
+      ],
+      "params": {
+        "l2_leaf_reg": 18.0,
+        "rsm": 0.8,
+        "random_strength": 2.0,
+        "bagging_temperature": 0.8
+      },
+      "train_acc": 0.8630795241276401,
+      "oof_acc": 0.8188197400207063,
+      "oof_logloss": 0.37630635891452346,
+      "train_val_gap": 0.044259784106933764,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.8188187992120122,
+      "fold_std": 0.006593596568509268,
+      "fold_scores": [
+        0.8159861989649224,
+        0.8303622771707878,
+        0.8182863714778609,
+        0.8193325661680092,
+        0.810126582278481
+      ],
+      "test_pos_rate": 0.5090016366612111,
+      "deck_g_acc": 0.7213755373192653,
+      "deck_g_cryo_acc": 0.6666666666666666,
+      "boundary_035_065_acc": 0.5732984293193717,
+      "oof_corr_vs_exp006": 0.9889533706376474,
+      "boundary_035_065_corr_vs_exp006": 0.812693465962649,
+      "deck_g_corr_vs_exp006": 0.9763963632448264,
+      "oof_corr_vs_exp007": 0.9960494052807654,
+      "boundary_035_065_corr_vs_exp007": 0.9136772119448149,
+      "deck_g_corr_vs_exp007": 0.9892496609113511
+    },
+    {
+      "config": "R2",
+      "seeds": [
+        42
+      ],
+      "params": {
+        "l2_leaf_reg": 22.0,
+        "rsm": 0.75,
+        "random_strength": 2.5,
+        "bagging_temperature": 0.9
+      },
+      "train_acc": 0.8593410161507056,
+      "oof_acc": 0.8211204417347291,
+      "oof_logloss": 0.37617247067951487,
+      "train_val_gap": 0.03822057441597648,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.8211195672817004,
+      "fold_std": 0.0044901950912585396,
+      "fold_scores": [
+        0.81943645773433,
+        0.8274870615296147,
+        0.824036802760207,
+        0.8204833141542003,
+        0.8141542002301496
+      ],
+      "test_pos_rate": 0.5104044891278934,
+      "deck_g_acc": 0.7221570926143025,
+      "deck_g_cryo_acc": 0.6703703703703704,
+      "boundary_035_065_acc": 0.5816753926701571,
+      "oof_corr_vs_exp006": 0.9889824707143404,
+      "boundary_035_065_corr_vs_exp006": 0.8144613735721447,
+      "deck_g_corr_vs_exp006": 0.9762545526713835,
+      "oof_corr_vs_exp007": 0.9958665052115644,
+      "boundary_035_065_corr_vs_exp007": 0.9096739922608587,
+      "deck_g_corr_vs_exp007": 0.9890572839150874
+    },
+    {
+      "config": "R3",
+      "seeds": [
+        42
+      ],
+      "params": {
+        "l2_leaf_reg": 26.0,
+        "rsm": 0.75,
+        "random_strength": 3.0,
+        "bagging_temperature": 0.9
+      },
+      "train_acc": 0.8586508775858279,
+      "oof_acc": 0.8200851259634189,
+      "oof_logloss": 0.37545004864269055,
+      "train_val_gap": 0.03856575162240905,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.8200838940941283,
+      "fold_std": 0.0064030875604444105,
+      "fold_scores": [
+        0.81943645773433,
+        0.8269120184013801,
+        0.8246118458884416,
+        0.8210586881472958,
+        0.8084004602991944
+      ],
+      "test_pos_rate": 0.5106382978723404,
+      "deck_g_acc": 0.7237202032043767,
+      "deck_g_cryo_acc": 0.6703703703703704,
+      "boundary_035_065_acc": 0.5801047120418849,
+      "oof_corr_vs_exp006": 0.9884239875377014,
+      "boundary_035_065_corr_vs_exp006": 0.807456722821884,
+      "deck_g_corr_vs_exp006": 0.9751625980346744,
+      "oof_corr_vs_exp007": 0.9950692224090046,
+      "boundary_035_065_corr_vs_exp007": 0.8955804349867089,
+      "deck_g_corr_vs_exp007": 0.9875423602852851
+    }
+  ],
+  "runtime_seconds": 144.008,
+  "total_fits": 30,
+  "train_acc": 0.8593410161507056,
+  "oof_acc": 0.8211204417347291,
+  "oof_logloss": 0.37617247067951487,
+  "train_val_gap": 0.03822057441597648,
+  "overfitting_gate_passed": true,
+  "fold_mean": 0.8211195672817004,
+  "fold_std": 0.0044901950912585396,
+  "fold_scores": [
+    0.81943645773433,
+    0.8274870615296147,
+    0.824036802760207,
+    0.8204833141542003,
+    0.8141542002301496
+  ],
+  "test_pos_rate": 0.5104044891278934,
+  "deck_g_acc": 0.7221570926143025,
+  "deck_g_cryo_acc": 0.6703703703703704,
+  "boundary_035_065_acc": 0.5816753926701571,
+  "oof_corr_vs_exp006": 0.9889824707143404,
+  "boundary_035_065_corr_vs_exp006": 0.8144613735721447,
+  "deck_g_corr_vs_exp006": 0.9762545526713835,
+  "oof_corr_vs_exp007": 0.9958665052115644,
+  "boundary_035_065_corr_vs_exp007": 0.9096739922608587,
+  "deck_g_corr_vs_exp007": 0.9890572839150874
+}

@@ -1,0 +1,27 @@
+=== ROLE: round1_exp_exp006_lgbm_reg_spatial | MODEL: gemini-4-hydrogen-high ===
+
+root agent idle; waiting up to 7m0s for 1 background task(s)
+已启动 `src/exp006_lgbm_reg_spatial.py` 运行（5 折 StratifiedGroupKFold × 5 种子 Bagging），当前正在等待其执行完成。
+实验 `exp006_lgbm_reg_spatial` 已完成实现、运行与校验（exit code 0）。
+
+### 核心实现
+- **脚本**：[exp006_lgbm_reg_spatial.py](file:///home/yifeng/projects/spaceship-titanic/src/exp006_lgbm_reg_spatial.py)
+- **特征工程（29 维，7 类别）**：只读复用 `exp005c_plus_spend_ratio` 的 25 个特征，并在脚本内新增 4 个正交特征：
+  - `GroupNum`：`PassengerId` 前缀整数（0% 缺失纵向坐标）
+  - `CabinNumRelInDeck`：按折内 `X_tr` 各 `Deck` 最大 `CabinNum` 归一化（未见/缺失 `Deck` 回退至 `X_tr` 全局最大 `CabinNum`，零泄漏）
+  - `Deck_Side`：`Deck + '_' + Side` 组合类别（缺失记为 `__MISSING__`）
+  - `AgeStage`：5 段有序年龄阶段（`<=4`, `5..12`, `13..18`, `19..35`, `>35`，保留 `NaN`）
+- **验证与正则化**：严格复用 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` 按 `get_groups` 切分并执行零组重叠断言，折内完成类别词表编码；强正则化 LightGBM（`num_leaves=15`, `max_depth=5`, `min_child_samples=50`, `path_smooth=10.0`, `reg_alpha=1.0`, `reg_lambda=8.0`, `n_jobs=4`, `num_threads=4`）配合 5 种子（`[42, 1024, 2025, 777, 9999]`）折内 Bagging。
+
+### 实验结果
+- **OOF Accuracy**：`0.814563`（Fold Mean ± Std：`0.814562 ± 0.007702`）
+- **OOF LogLoss**：`0.377831`
+- **Train Acc / Train-Val Gap**：`0.863453` / `+0.04889`（较 `exp005c` 的 `+0.068` 显著收窄，满足 `<= 0.050` 控制目标）
+- **各折验证准确率**：`[0.812536, 0.829212, 0.813686, 0.806674, 0.810702]`
+- **Test Pos Rate**：`0.509469`
+- **新增特征 Gain 贡献**：`Deck_Side`（第 4）、`GroupNum`（第 10）、`CabinNumRelInDeck`（第 11）进入 Top 12。
+
+### 产物落盘
+- OOF 概率：[exp006_lgbm_reg_spatial_oof.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp006_lgbm_reg_spatial_oof.npy)（长度 `8693`，无 NaN/Inf）
+- Test 概率：[exp006_lgbm_reg_spatial_test.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp006_lgbm_reg_spatial_test.npy)（长度 `4277`，无 NaN/Inf）
+- 结构化结果：[round_1_exp006_lgbm_reg_spatial_result.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_exp006_lgbm_reg_spatial_result.json)

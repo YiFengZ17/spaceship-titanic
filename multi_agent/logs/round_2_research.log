@@ -1,0 +1,16 @@
+=== ROLE: round2_research | MODEL: gemini-4-neon-high ===
+
+已完成第 2 轮算法改进调研与实验提案设计，并将合法 JSON 写入 [round_2_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_proposals.json)（未修改任何共享代码文件，也未执行训练）。
+
+### 核心科研洞察（基于 Round 1 残差分析与数据实证）
+1. **零泄漏同组边界核实**：`train` 与 `test` 间 `Group` 重叠数为 `0`，因此分别在 `train`、`test` 内部按 `Group` 独立聚合的 X-only 同伴上下文特征天然满足零目标泄漏、零跨集混合与零折间泄漏。
+2. **Earth/Deck G（尤其 `CryoSleep=True`, n=1350）系统性残差信号**：对 `exp007` OOF 残差核查发现，同组同伴状态存在清晰未建模信号——`GroupNumChildren`（Deck G & CryoSleep 残差相关 `-0.0471`）、留一法 `OtherCryoRate`（`-0.0367`）、留一法同伴消费 `OtherHasSpend` / `OtherTotalSpendLog`（`+0.0293`）以及 `GroupHasAdult`（Deck G `-0.0279`）；同时验证 `GroupMultiCabin` 与 `GroupMultiDeck` 100% 等价，按 `L001` 避免重复。
+3. **婴幼儿年龄断崖**：`exp007` 低估 `Age==0`（`+0.0501` 残差）并高估 `5..12` 岁儿童（`-0.0512` 残差），引入细粒度 `FineAgeStage` 可直接补齐该 20pp 跃变。
+4. **去同质化与真非树多样性（L003/L006）**：摒弃纯单调 `log1p` 替换，改用跨列非单调消费结构（单品类消费占比 + 香农熵 `SpendEntropy`）重塑 XGBoost 分裂几何；同时引入严格折内 `SplineTransformer + QuantileTransformer + OneHotEncoder` 预处理的多架构正则化 `MLPClassifier`（配 `Spline-LogReg` 对照），拟合 Deck G 平滑空间波与边界带连续决策面，力争剔除高 Gap 基线 `exp005c` 后纯合规四家族融合突破 `0.8195+`。
+
+### 3 个并行独立实验提案摘要
+| Exp ID | 独立脚本 | 模型家族 | 核心改动与门禁目标 |
+| :--- | :--- | :--- | :--- |
+| `exp009_catboost_reg_groupctx` | `src/exp009_catboost_reg_groupctx.py` | `catboost` | 固定强正则基座先做 6 个 X-only 同伴上下文与细年龄特征受控消融（L005），再针对对称树核心生效项（`depth=5/4`, `l2_leaf_reg=18~32`, `max_ctr_complexity=2`, `rsm`, `random_strength`）自动门禁收敛至 `train_val_gap <= 0.055` 并做 5-seed 折内平均（`thread_count=4`）。 |
+| `exp010_xgboost_diverse_groupctx` | `src/exp010_xgboost_diverse_groupctx.py` | `xgboost` | 彻底移除原位单调 `log1p`，改用 4 项品类占比 + `SpendEntropy` + 折内频次编码 + 受控消融 X-only 同组特征；适度放宽过严正则（对比 `depthwise max_depth=5` vs `lossguide max_leaves=20~24`）并显式控 `Pearson r(vs exp006) < 0.990` 与 `gap <= 0.055`，5-seed 折内平均（`n_jobs=4`）。 |
+| `exp011_nontree_mlp_spline` | `src/exp011_nontree_mlp_spline.py` | `mlp` | 100% 折内无泄漏预处理（中位数填补+缺失指示符、`log1p + QuantileTransformer(normal)`、空间/年龄 `SplineTransformer`、`OneHotEncoder`），训练多架构 8-seed 强正则 `MLPClassifier`（`relu (128,64)` + `tanh (64,32)`，早停仅用折内 `tr_idx`）并对照 `Spline-LogReg`，确保 `gap <= 0.045` 且与 GBDT 相关度 `< 0.96`（全线程环境变量 `<= 4`）。 |

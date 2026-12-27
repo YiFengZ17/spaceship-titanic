@@ -1,0 +1,19 @@
+=== ROLE: round1_research | MODEL: gemini-4-neon-high ===
+
+已完成第 1 轮迭代的数据诊断与并行实验提案设计，并写入 [round_1_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_proposals.json)（已通过合法 JSON、Schema 与全局唯一性校验，未修改共享代码，未执行训练）。
+
+### 核心诊断洞察
+- **Earth / Deck G 错误结构**：`exp005c`（OOF Acc `0.81525`、LogLoss `0.37622`、Train-Val Gap `+0.068`）共 1,606 例错判中，Earth 占 `76.8%`（Earth/Deck G 占 `46.2%`、F 占 `22.1%`、E 占 `6.2%`、NaN 占 `2.2%`）；其中 `Deck G & CryoSleep=True`（n=1,350，5 项消费全为 0）单子群即占全部错误的 `28.7%`（错误率 `34.15%`）。
+- **空间纵向波与 `GroupNum` 发现**：`GroupNum`（0% 缺失）与 Deck D/E/F/G 的 `CabinNum`（2.3% 缺失、1,817 取值）相关系数达 `0.9972~0.9999`；Deck G/F 的真实 `Transported` 概率呈宏观平滑纵向波（Deck G 900–1200 峰值 `0.684~0.729`，两端回落至 `0.36~0.45`），默认 LightGBM 过度细切 `CabinNum` 记忆噪声是 `+6.8%` 过拟合落差主因。
+- **方向翻转交互与强偏态消费**：`HomePlanet × Deck × Side` 存在方向翻转（Earth/G 中 Side S 较 P 高 `+13.6%`，Europa/D-E 反而 P>S）；Deck G 休眠组 `Age` 在 5–12 岁出现明显低谷（`0.456`）；5 项消费偏度 `6.36~12.70`，`BasicSpend` 与 `LuxurySpend` 方向完全相反。
+
+### 3 个独立并行实验提案（均严格 `StratifiedGroupKFold(5, seed=42)` + 线程 `<= 4` + 零泄漏 + 新增正交特征 `<= 4`）
+1. **`exp006_lgbm_reg_spatial`** (`lightgbm` -> `src/exp006_lgbm_reg_spatial.py`)
+   - **定位**：强正则 Leaf-wise 基座，重点压低过拟合与 `CabinNum` 噪声切分。
+   - **特征与配置**：复用 [features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py) 的 25 特征，脚本内增补 `GroupNum`、折内统计的 `CabinNumRelInDeck`、`Deck_Side`、`AgeStage`；采用 `num_leaves=15, max_depth=5, min_child_samples=50, path_smooth=10.0, reg_alpha=1.0, reg_lambda=8.0, n_jobs=4` + 折内 5-seed 平均。
+2. **`exp007_catboost_oblivious`** (`catboost` -> `src/exp007_catboost_oblivious.py`)
+   - **定位**：对称树（Oblivious Trees）+ 原生有序 CTR，攻克高阶类别交互与 0.35–0.65 边界概率校准。
+   - **特征与配置**：复用 25 特征，脚本内增补 `GroupNum`、`Deck_Side`、`HomePlanet_Destination`、`CabinRegion`（步长 150 离散分桶），全类别列原生 `cat_features` 输入；采用 `depth=6, l2_leaf_reg=10.0, random_strength=2.0, rsm=0.80, thread_count=4` + 折内 3-seed 平均。
+3. **`exp008_xgboost_depthwise_logspend`** (`xgboost` -> `src/exp008_xgboost_depthwise_logspend.py`)
+   - **定位**：正则化 Depth-wise 树 + `log1p` 稳健消费视角，扩充跨家族集成多样性。
+   - **特征与配置**：复用 25 特征并对 8 个金额列原位 `log1p` 压缩（不复制冗余列，遵守 L001），脚本内增补 `LogBasicMinusLuxury`、`GroupNum`、折内 `CabinNumRelInDeck`、`Deck_Side`；采用 `tree_method='hist', max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0, n_jobs=4` + 折内 5-seed 平均。

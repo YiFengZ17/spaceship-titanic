@@ -1,0 +1,11 @@
+=== ROLE: round3_summary | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 3 轮全团队复盘，并将 **5 条可复核、直接指导第 4 轮的新教训（`L012`–`L016`）** 追加写入 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json)（已通过 JSON 合法性与 schema 校验，完整保留全部历史记录 `L000`–`L011`，共 17 条）。
+
+### 第 3 轮新增教训摘要
+
+1. **`L012` (`experiment_exp012` / `infra`) — CatBoost 预算错配与非增量 Checkpoint 导致单种子回退**：[exp012_catboost_reg_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp012_catboost_reg_groupa.py) 在 Stage 0+1 扫描 4 组单种子配置消耗 `101.9s`（10 类别 CatBoost 约 `5.1s/fit`），Stage 2 在 `30/40 fits`（`144.008s`）触碰截止时间并丢弃中间 10 次拟合，退回 1-seed `R2`（`0.821120` / `LL 0.376172`），制造了单/多种子不对称并阻塞融合超越单模型验收。第 4 轮须解耦调参与 5-seed 收敛（CatBoost 单脚本 `<= 25~30 fits`）并按单种子粒度增量落盘。
+2. **`L013` (`experiment_exp013/exp014/exp015` / `overfitting`) — 单种子按离散 0.5 阈值准确率择优引发外层 OOF 乐观偏差**：`exp013`（`-0.138pp`）、`exp014`（`-0.253pp`）、`exp015`（`-0.092pp`）全部在多种子平均后回落，且单种子排序易误选校准更差的候选（如 `exp012` `R2`、`exp014` `A1`）。第 4 轮轻量模型筛选阶段须用 `>= 2~3` seeds 并加大 LogLoss/Brier/Fold Std/`test_pos_rate` 校准权重。
+3. **`L014` (`experiment_exp014` / `model_tuning`) — 非树 MLP 过度收紧正则与步数致严重欠拟合 + 边界掩码口径不统一**：[exp014_nontree_mlp_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp014_nontree_mlp_groupa.py) 同时放大 `alpha` 至 `0.60/0.35` 并压低 `max_iter=150`，仅耗时 `60.6s` 却欠拟合至 `OOF Acc 0.806281 / LL 0.406749 / gap 0.01326 / test_pos_rate 0.5254`，在全池融合中被清零权重；且自报 `boundary_035_065_acc` 未使用统一的 `exp005c` 固定边界掩码（虚高 `+2.16pp`）。第 4 轮须释放 MLP 容量（`alpha ∈ {0.03, 0.08, 0.15}`, `max_iter=300`）并全员强制统一 `exp005c` 边界掩码。
+4. **`L015` (`research` / `feature_engineering`) — LGBM/XGBoost 落后 CatBoost `0.45~0.58pp` 的表征缺口与去相关目标错位**：`exp015`（`0.816634`）与 `exp013`（`0.815369 / LL 0.379755 / r=0.99656`）缺少 `CabinRegion` 与对标 CatBoost 在线 CTR 的**严格嵌套折内平滑 Target Encoding**，且强追 XGBoost 全局 `r <= 0.993` 压到 `depth=4` 反而恶化校准度（同时提案对 `exp013` 特征维度存在少 1 维标注误差）。第 4 轮须为 LGBM/XGBoost 补齐 `CabinRegion` 与严格折内嵌套平滑 TE，XGBoost 回归 `max_depth=5` 优先校准与精度。
+5. **`L016` (`evaluator` / `infra`) — 测评流程冗长串行触发 9 分钟打印超时**：[round_3_evaluator.log](file:///home/yifeng/projects/spaceship-titanic/multi_agent/logs/round_3_evaluator.log) 在落盘 [round_3_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_eval.json) 与提交文件后，输出终端表格时触发 `9m0s DEADLINE_EXCEEDED` 截断。第 4 轮测评须改用并行读取 + 单次批处理 Python 评测脚本，在 2~3 分钟内先落盘再输出精炼摘要。

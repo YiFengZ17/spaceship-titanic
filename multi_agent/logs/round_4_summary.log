@@ -1,0 +1,12 @@
+=== ROLE: round4_summary | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 4 轮迭代复盘，并将 4 条具体、可复核的新教训（`L017`–`L020`）追加至 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json#L159-L195)（已校验为合法 JSON，原有 17 条历史教训 `L000`–`L016` 完整保留，现共 21 条）。
+
+### 第 4 轮新增教训摘要
+
+| ID | 来源 Agent | 类别 | 核心问题与改进规则 |
+| :--- | :--- | :--- | :--- |
+| **`L017`** | `experiment_exp016/exp017` | `overfitting` | **多种子离散 Acc 回落与 TE 校准增益错位**：`exp016`（5-seed CatBoost）与 `exp017`（5-seed LGBM+嵌套TE）均在中间种子冲高后第 5 种子回落（分别落定 `0.818360` / `0.816634`，`exp017` `gap=0.05326` 逼近红线），但连续校准指标均创新优（`exp016` Brier `0.121041`、`exp017` LogLoss `0.372803` 全赛最低并贡献融合 29.7% 权重）。**规则**：禁止仅以单模型 0.5 阈值 Acc 否定特征/多种子收益或截取中间种子子集；必须把 LogLoss/Brier 与集成净增益作为一等依据，并为 LGBM+TE 预留更宽正则余量（目标 `gap <= 0.050`）。 |
+| **`L018`** | `evaluator` | `ensemble` | **共享 6 键嵌套 TE 引发 GBDT 高共线与无正则融合归零**：`exp017` 与 `exp018` 共用 6 个嵌套 TE 键后相关度高达 `0.99793`（边界带 `0.96381`），无正则 Simplex 将最强 5-seed 单模型 `exp018` 与非树 `exp019` 权重归零；弱正则 `Ridge(alpha=1.0)` 亦仅给 MLP `1.77%` 权重且 `max_weight_fold_std=0.1038`。改用折内 L2 收缩单纯形（`reg=0.02`，`max_weight_fold_std=0.0144`）方解锁 `0.821351`（MLP 实证贡献 `+0.138pp` Acc / `+0.51pp` Deck G）。**规则**：跨 GBDT 避免共用完全一致的 TE 键集合；含高共线树 + 异构非树模型池须标配折内 L2 收缩非负元学习器并限制 `max_weight_fold_std <= 0.03`。 |
+| **`L019`** | `experiment_exp019` | `model_tuning` | **子群相关性硬门禁误砍第 5 种子 & MLP 缺少折内温度校准**：`exp019` 跑满 45 fits（52.2s），仅因第 5 种子使 `deck_g_corr_vs_exp015` 从 `0.94910` 升至 `0.95065`（`+0.00065`）即触发回退丢弃更优的 5-seed 结果；且缺少折内 Temperature Scaling 导致 LogLoss 停留在 `0.39089`（高于 `<=0.3860` 目标），2-seed 阶段一度出现 `test_pos_rate=0.5343` 漂移。**规则**：将非树多样性门禁改为“全局 `<0.980` + 固定边界带 `<0.80`”，禁止因千分位子群相关微超截断多种子；默认在折内评估单参数 Temperature/Platt 校准。 |
+| **`L020`** | `main` | `infra` | **跨层级指令冲突与未量化阈值**：[round_4_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_brief.json) 与 [round_4_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_proposals.json) 将 `exp016` 安全 deadline 放宽至 `240s`，但通用 Worker Prompt 写死 `150s` 硬预算迫使 Worker 改回 `148s`；同时 `exp019` 的 `6-seed/50 fits` vs `5-seed/45 fits` 不一致且校准触发条件“明显偏离先验”未量化。**规则**：派发前对齐 `brief`/`proposals`/Worker Prompt 单一事实源，显式区分目标时长与硬截断 deadline，并对全部自动分支给出精确数值阈值。 |

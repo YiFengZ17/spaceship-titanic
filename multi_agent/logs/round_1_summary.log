@@ -1,0 +1,23 @@
+=== ROLE: round1_summary | MODEL: gemini-4-neon-high ===
+
+已完成第 1 轮全链路复盘，并将 4 条结构化教训（`L003`–`L006`）追加沉淀至 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json)（已校验为合法 JSON，完整保留全部 3 条历史教训 `L000`–`L002`，当前共 7 条）。
+
+### 新增第 1 轮核心教训摘要
+
+1. **`L003` (`experiment_exp008` / `model_tuning`) — 单调变换伪多样性与 XGBoost 过度正则欠拟合**
+   - `exp008` 叠加多项强正则（`max_depth=4, min_child_weight=18, gamma=0.25, reg_lambda=10`）+ 原位 `log1p`，导致 OOF Acc 跌至 `0.81192`（LogLoss `0.38140`），且与 `exp006` 相关高达 **`0.9974`**（分歧仅 `2.06%`），集成权重几乎归零（`0.0168`）。
+   - **下轮规则**：禁止依赖纯单调变换在 GBDT 间制造多样性；适度放宽 XGBoost 正则并构建差异化特征视角，同时引入真正非树模型家族（如折内预处理 `MLPClassifier` / `Spline + LogisticRegression`，目标与 GBDT 相关性 `< 0.96`）。
+
+2. **`L004` (`experiment_exp007` / `overfitting`) — 最强单模 CatBoost 越过过拟合红线**
+   - `exp007` 虽达单模型最高（OOF Acc `0.81698`、LogLoss `0.37368`），但 `train_val_gap=0.05850` 超出 `<= 0.055` 门禁（`+0.00350`），且实验脚本未对超限做显式状态校验。
+   - **下轮规则**：CatBoost 收紧容量与叶节点正则（`depth=5`、`l2_leaf_reg=15~20`、`min_data_in_leaf=30~50` 或 `max_ctr_complexity=2`）以压低 `train_val_gap <= 0.055`，且所有实验结果 JSON 须自动输出 `overfitting_gate_passed`。
+
+3. **`L005` (`research` / `feature_engineering`) — `Earth/Deck G` 瓶颈未破且特征与超参改动捆绑**
+   - 第 1 轮单行空间/类别拼接特征仅使 `Earth/Deck G` 单模型准确率微升 `+0.00039~+0.00078`，`Deck G & CryoSleep=True`（占总错误 `28.7%`）仍停留在 `0.651~0.659`；且 `exp006` 将新特征与极重正则捆绑导致 OOF Acc 降 `-0.00069`、Fold Std 升至 `0.00770`，归因模糊。
+   - **下轮规则**：围绕 `Earth/Deck G` 重点构造严格 `X`-only 同组上下文特征（如 `GroupCryoRate`、`GroupMeanAge`、`GroupHasAdult`、`GroupHasSpender`），并坚持先固定超参做特征受控消融、再调正则。
+
+4. **`L006` (`evaluator` / `ensemble`) — 共线负权重风险与对高 Gap 基线 `exp005c` 的依赖**
+   - 无约束 `LogReg Stacking` 对共线模型 `exp008` 给出负权重 `-0.1925` 并推高 `test_pos_rate` 至 `0.5205`；同时仅融合第 1 轮 3 个新模型最高仅 `0.81640`（低于单模 `exp007`），`0.81940` 仍依赖 `exp005c`（`35.7%` 权重、`train_val_gap=0.0680`）。
+   - **下轮规则**：元学习器必须严格折内拟合且强制非负约束（淘汰任何负权重或正类比例异常漂移方案）；第 2 轮以“剔除 `exp005c` 后仅靠合规（`gap <= 0.055`）多家族模型融合稳定突破 `0.819+`”作为验收标准。
+
+参考依据：[round_1_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_brief.json)、[round_1_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_proposals.json)、[round_1_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_eval.json) 及 `multi_agent/logs/round_1_*.log`。

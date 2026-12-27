@@ -1,0 +1,24 @@
+=== ROLE: round2_evaluator | MODEL: gemini-4-neon-high ===
+
+已完成第 2 轮实验的独立交叉验证复核、数据泄漏审查、多样性与集成评估，并更新了 [experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md) 及结构化测评报告 [round_2_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_eval.json)。
+
+### 核心测评摘要
+
+1. **代码泄漏与执行合规审计**
+   - **共享文件零篡改**：[cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py)、[features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py)、[experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md) 在本轮实验期间均未被修改；3 份脚本均满足 `StratifiedGroupKFold(5, shuffle=True, random_state=42)` 按 `Group` 切分、折内预处理、线程数 `<= 4`、零目标泄漏。
+   - **[exp010_xgboost_diverse_groupctx.py](file:///home/yifeng/projects/spaceship-titanic/src/exp010_xgboost_diverse_groupctx.py)**（**通过**）：完整产出 OOF/Test 概率与 [round_2_exp010_xgboost_diverse_groupctx_result.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_exp010_xgboost_diverse_groupctx_result.json)，独立复算误差 `0.0e+00`，`train_val_gap = 0.05441 <= 0.055` 达标。
+   - **[exp009_catboost_reg_groupctx.py](file:///home/yifeng/projects/spaceship-titanic/src/exp009_catboost_reg_groupctx.py)** 与 **[exp011_nontree_mlp_spline.py](file:///home/yifeng/projects/spaceship-titanic/src/exp011_nontree_mlp_spline.py)**（**未通过：420s 超时无产物**）：两者均因单脚本塞入过多顺序拟合（`exp009` 约 250 次 CatBoost；`exp011` 约 160 次 CPU MLP + 45 次 LogReg）触发 `DEADLINE_EXCEEDED` 被强杀，缺失 `.npy` 与 result JSON。
+   - **关键未落盘突破信号**：`exp009` 超时前日志显示，仅在强正则 CatBoost (`depth=5, l2=20, max_ctr=2`) 上加入 GroupA 3 个 X-only 特征（`GroupNumChildren, GroupHasAdult, FineAgeStage`），单模型即跃升至 **OOF Acc = 0.82009、LogLoss = 0.37440、Gap = 0.04285、Deck G = 0.72138 (+1.06pp)、Deck G Cryo = 0.67333 (+1.78pp)**，但被后续冗余的 LOO/LOO2 拖入超时而丢失。
+
+2. **独立复算 OOF 与多样性诊断**
+   - `exp010`：OOF Acc = **0.81456**（vs `exp005c` `-0.00069`，vs `exp008` `+0.00265`），OOF LogLoss = **0.37792**，Fold Std = `0.00840`，Deck G = **0.70965**（vs `exp005c` `-0.00039`）。
+   - **同质化根因**：`exp010` Stage 1 消融中 `B2c_core_ctx_freq`（含消费占比/熵 + 同伴上下文 + 折内频次）已达 `0.81663` / Deck G `0.71512`，但因全部候选 `r006 > 0.997`，回退逻辑纯按 LogLoss 退回 29 维 `B0_spatial_age` 且 Stage 2 选用 `lossguide(max_leaves=20)`，导致其与 `exp006` Pearson 相关高达 **0.99848**（Deck G `0.99765`，预测分歧仅 `1.63%`）。
+
+3. **折内非负集成评估与提交决策**
+   - **纯合规池（`gap <= 0.055`：`exp006+exp008+exp010`）**：最高仅 `0.81525`（LogLoss `0.37852`），未超越单模型 `exp007 (0.81698)`，远未达 R2 目标（`>= 0.8195`）。
+   - **含历史模型（`All5Core / Core4_R2`）**：严格折内非负 Ridge 最高为 `alpha=1.0` 的 **0.81905**（LogLoss `0.37089`，Deck G `0.71434`）与 `alpha=10.0` 的 **0.81859**（LogLoss `0.37142`）；无约束 LogReg 虽达 `0.81986`，但赋予 `exp008` 严重负权重 `-0.2464` 且将 `test_pos_rate` 推高至 `0.5205`，按 L006 淘汰。
+   - **提交保留决策**：由于本轮无合规非负集成超越第 1 轮胜出方案 [round_1_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_1_ensemble.csv)（**OOF Acc = 0.81940、LogLoss = 0.37134、Deck G = 0.71512**，已复核通过全部 5 项 Sanity Check），本轮未生成劣质的 `submissions/round_2_ensemble.csv`，继续保留 `round_1_ensemble.csv` 作为当前最优基线提交。
+
+4. **下轮核心建议**
+   - 在 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) 增补单 Worker 运行时长硬预算规则（目标 `<= 120-180s`，禁用全量双层 LOO 与百次级 CPU MLP 网格）。
+   - 立即精简重跑 `exp009`（直取已验证的 `GroupA` 32 维特征 + `depth=5, l2 in {18,22,26}` + 5-seed，约 35 次拟合落地 `~0.820+` 合规 CatBoost）、修复 `exp010` 选特征逻辑与强制 `depthwise` 去同质化、并将 `exp011` 精简至 `~30` 次拟合（保留 Stage 1 表现更优的 `with_group_ctx`）。

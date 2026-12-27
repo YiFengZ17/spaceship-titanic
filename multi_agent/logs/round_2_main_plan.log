@@ -1,0 +1,11 @@
+=== ROLE: round2_main_plan | MODEL: gemini-4-neon-high ===
+
+已完成第 2 轮迭代全局规划并写入 [round_2_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_brief.json)（已通过 JSON 合法性与结构校验，未修改任何模型或共享代码）。
+
+### 核心规划摘要
+- **目标**：在零泄漏、全员 `train_val_gap <= 0.055` 与线程预算 `<= 4` 的硬约束下，攻克 Round 1 暴露的 4 项核心短板（`L003`–`L006`），彻底摆脱对高过拟合历史模型 `exp005c`（gap=0.0680）的依赖，以纯合规 4 大家族模型（沿用合规 LightGBM `exp006` + 本轮 `exp009`/`exp010`/`exp011`）经严格折内非负融合冲刺 **OOF Accuracy >= 0.8195（目标 0.820+）** 并交付通过 5 项 Sanity Check 的 `submissions/final_ensemble.csv`。
+- **3 条互不重叠实验方向**：
+  1. **D1 (`exp009_catboost_reg_groupctx`)**：针对 Earth/Deck G（尤其 `CryoSleep=True`）开展严格 X-only 同组同伴上下文特征的控制变量消融，并收紧 CatBoost 容量与正则（`depth=5, l2_leaf_reg=15~25, min_data_in_leaf=30~50, max_ctr_complexity=2`），在保持/超越 `OOF >= 0.8175` 下将 `train_val_gap` 严格压至 `<= 0.055`。
+  2. **D2 (`exp010_xgboost_diverse_groupctx`)**：废弃纯单调 `log1p`，改用消费结构占比、受控消融同组上下文及折内空间/编码表征，并适度放宽过严正则（`max_depth=5, min_child_weight=8~12, gamma=0.05~0.15`），目标 `OOF >= 0.8155`、`gap <= 0.055` 且与 `exp006` 相关度 `< 0.990`。
+  3. **D3 (`exp011_nontree_mlp_spline`)**：引入真正非树第 4 模型家族（严格折内 fit `QuantileTransformer`/`SplineTransformer`/`OneHotEncoder` + 强正则多 seed `MLPClassifier`，并以 `Spline+LogisticRegression` 对照消融，顶部锁定 BLAS/OpenMP `<= 4` 线程），目标 `gap <= 0.045` 且与全部 GBDT 相关度 `< 0.96`。
+- **核心约束与门禁**：全部实验脚本须自动校验并输出 `overfitting_gate_passed = (train_val_gap <= 0.055)` 及特征消融记录；所有融合元学习器强制折内非负约束，以“剔除 `exp005c` 后纯合规多家族融合稳定超越单模型且 >= 0.8195”为终审核心标准。

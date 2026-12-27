@@ -1,0 +1,17 @@
+=== ROLE: round3_evaluator | CLI: agy | MODEL: gemini-4-neon-high ===
+
+第 3 轮独立交叉验证复核、零泄漏审计、过拟合诊断与多模型集成评测已全部完成，结构化报告已写入 [round_3_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_eval.json)，实验日志已追加至 [experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md)，纯合规新融合已通过全部 5 项 Sanity Check 并导出至 [round_3_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_3_ensemble.csv)。
+
+### 1. 代码与数据泄漏审计（全部 4 项 `passed = true`）
+- **CV 切分与零目标泄漏**：[exp012_catboost_reg_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp012_catboost_reg_groupa.py)、[exp013_xgboost_depthwise_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp013_xgboost_depthwise_groupa.py)、[exp014_nontree_mlp_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp014_nontree_mlp_groupa.py)、[exp015_lgbm_reg_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp015_lgbm_reg_groupa.py) 均严格使用 `StratifiedGroupKFold(5, shuffle=True, random_state=42)` 按 `Group` 分组并逐折断言零组交集；所有 GroupA 特征严格 X-only 且在 train/test 各自内部独立计算；所有有状态变换（频次、`CabinNumRelInDeck`、类别词表、`QuantileTransformer`、`SplineTransformer`、`OneHotEncoder`）100% 折内 fit；固定阈值 `0.5`，无任何目标泄漏。
+- **线程与共享文件隔离**：4 份脚本均在顶部设置 `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=4` 且无任何 `-1` 线程参数；共享文件 [cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py)、[features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py)、[experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md)、[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) 均未被实验 Worker 改动。
+- **独立复算一致性**：4 个模型的 OOF/Test `.npy` 均完整有限且位于 `[0, 1]`，与结果 JSON 核心指标最大绝对误差均为 `0.0e+00`（注：[exp014](file:///home/yifeng/projects/spaceship-titanic/src/exp014_nontree_mlp_groupa.py) 自报 `boundary_035_065_acc=0.55828` 基于其自身 OOF 边界，统一固定到 `exp005c` 边界掩码后为 `0.53665`）。
+
+### 2. 独立复算 OOF 与过拟合诊断（全员满足 `train_val_gap <= 0.055`）
+
+| 模型 | 家族 | Seeds | OOF Acc | vs `exp005c` | OOF LogLoss | Train-Val Gap | Fold Std | Deck G Acc | Deck G Cryo | `r` vs `exp006` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp005c` (基准, 超限) | LGBM | 1 | 0.815254 | +0.000000 | 0.376217 | 0.067986 (NO) | 0.006534 | 0.710043 | 0.658519 | 0.98430 |
+| `exp012_catboost_reg_groupa` |[agy] print timeout after 9m0s with turn in progress; returning partial output
+error: print timeout after 9m0s with the turn still in progress; the response is partial
+AGY_ERROR: {"short_error":"print timeout after 9m0s with the turn still in progress; the response is partial","status":"DEADLINE_EXCEEDED","retryable":false,"reason":"print_timeout"}

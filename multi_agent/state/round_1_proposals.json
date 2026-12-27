@@ -1,0 +1,52 @@
+{
+  "round": 1,
+  "research_insights": [
+    "exp005c (OOF Acc=0.81525, OOF LogLoss=0.37622, Public LB=0.80383) 存在 +0.068 的 Train-Val 过拟合落差与 0.0114 的 CV-LB 落差；误差高度集中于 Earth 子群（共占总错误 1606 例中的 76.8%：Earth/Deck G 占 46.2%、Earth/Deck F 占 22.1%、Earth/Deck E 占 6.2%、Earth/Deck NaN 占 2.2% 且错误率高达 36.4%），其中 53.1% 的错判落在 0.35-0.65 边界带。",
+    "Earth/Deck G 的核心难点在于 CryoSleep=True 子群（n=1350，全部 5 项消费恒为 0，单子群贡献全数据集 28.7% 的总错误，错误率 34.15%）以及 Deck G 零消费非休眠儿童子群（Age<=12，错误率约 39%）。当消费特征退化为常数 0 时，仅剩空间坐标、Side、Destination 与 Age 承载判别信号。",
+    "空间结构关键发现：Deck D/E/F/G 上 PassengerId 前缀 GroupNum 与 CabinNum 的相关系数高达 0.9972~0.9999（Deck G 达 0.9999），但 CabinNum 有 1817 个取值且缺失 2.3%，而 GroupNum 零缺失且跨 Deck 对齐；Deck G/F 的真实 Transported 概率呈平滑宏观纵向波（Deck G 在 900-1200 达峰值 0.684~0.729，两端 0-450 与 1200-1500 回落至 0.36~0.45；Deck F 在 600-1199 达峰值 ~0.52）。默认 LightGBM (num_leaves=31, 零正则) 过度细切 CabinNum 记忆个体组噪声，是 +6.8% Train-Val 落差的主因。",
+    "高阶类别与非线性年龄交互显著：HomePlanet×Deck×Side 存在方向翻转效应（Earth/G 中 Side S 较 P 高 +13.6%，Earth/F 高 +10.5%，Mars/E 高 +17.2%，而 Mars/F 无差异、Europa/D-E 反而 P>S）；Deck G 且 CryoSleep=True 上 Age 呈明显非单调分段（0-4岁 ~0.74，5-12岁骤降至 0.456，13-18岁回弹至 0.741，>18岁 ~0.63）。",
+    "消费分布高度右偏且正负效应对立：5 项消费零值占比 63%~66%、偏度 6.36~12.70；在 Earth 活跃消费群体（n=2936）中，LuxuryRatio<=0.1 时正类率 64.2%，LuxuryRatio>0.9 时骤降至 14.0%（50pp 区分度）。采用 log1p 压缩与单轴正负消费对比（LogBasicMinusLuxury）可在不堆砌冗余特征（遵循 L001）的前提下显著改善 Depth-wise 树直方图切分效率。",
+    "多家族结构正交与方差控制策略：并行构建强正则 Leaf-wise LightGBM（path_smooth + 空间对齐）、对称树 CatBoost（原生有序 CTR 捕捉 Deck×Side×Destination 高阶交互）、强正则 Depth-wise XGBoost（log1p 消费变换视角），并在折内采用多随机种子 Bagging 平均以压低 0.35-0.65 边界带方差、将单模型 Train-Val 落差严格控制在 <= 0.055，严格遵守 L000（线程 <= 4）与 L001（每脚本新增正交特征 <= 4 个，零概率猜测填补）。"
+  ],
+  "proposals": [
+    {
+      "exp_id": "exp006_lgbm_reg_spatial",
+      "script_path": "src/exp006_lgbm_reg_spatial.py",
+      "model_family": "lightgbm",
+      "hypothesis": "exp005c 的 +0.068 Train-Val 落差与 CV-LB 偏移源于默认 LightGBM 在 8693 行小样本上对高基数 CabinNum 过度细切。通过强正则化 Leaf-wise 树（小 num_leaves、浅 max_depth、大 min_child_samples、path_smooth 路径叶值平滑、L1/L2 惩罚与行列子采样）配合折内多 seed Bagging，同时补充 4 个零缺失/粗粒度空间与分段交互正交特征（GroupNum、折内计算的 CabinNumRelInDeck、Deck_Side、AgeStage），可在抑制 CabinNum 细粒度过拟合、将 train_val_gap 压降至 <= 0.050 的同时，提升 Earth/Deck G 宏观空间波与非单调年龄段的泛化及概率校准（LogLoss）。",
+      "feature_plan": "严格只读复用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 及 get_feature_sets()['exp005c_plus_spend_ratio'] 的 25 个基准特征（绝不修改 src/features.py）。仅在本脚本内新增 4 个精简正交特征（共 29 个特征，遵守 L001）：(1) GroupNum：PassengerId 前缀转整数（纯行级确定性特征，0% 缺失，与 Deck G CabinNum 相关性 0.9999，覆盖 2.3% 缺失 Cabin 行）；(2) CabinNumRelInDeck：按 Deck 归一化的相对纵向位置 CabinNum / deck_max，其中各 Deck 的 max 严格仅在每折 X_tr 内统计再映射到 X_va 与 X_te（零数据泄漏），未见 Deck 回退到全局 X_tr max；(3) Deck_Side：Deck + '_' + Side 拼接类别特征（缺失标记为 '__MISSING__'），直接刻画方向翻转的 Deck×Side 交互；(4) AgeStage：按领域与 EDA 拐点划分的 5 段有序年龄阶段（0: Age<=4, 1: 5..12, 2: 13..18, 3: 19..35, 4: >35, NaN 保留为 NaN），以单次分裂捕捉 Deck G 非单调年龄效应。所有类别列（含 Deck_Side）在每折内调用 encode_categoricals_per_fold 严格按 X_tr 词表编码。",
+      "model_config": "严格使用与 src/cv_framework.py 一致的 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。在脚本开头设置环境变量 OMP_NUM_THREADS=4、OPENBLAS_NUM_THREADS=4。模型为 lightgbm.LGBMClassifier：objective='binary', metric='binary_logloss', n_estimators=2500, learning_rate=0.02, num_leaves=15, max_depth=5, min_child_samples=50, min_child_weight=5.0, min_split_gain=0.02, path_smooth=10.0, subsample=0.80, subsample_freq=1, colsample_bytree=0.70, reg_alpha=1.0, reg_lambda=8.0, n_jobs=4, num_threads=4, verbose=-1。每折内使用 5 个随机种子（seeds=[42, 1024, 2025, 777, 9999]）训练并配合 eval_set=[(X_va, y_va)] 与 lgb.early_stopping(stopping_rounds=100, verbose=False)，对 5 个种子预测概率取算术平均作为该折 tr_prob / va_prob / te_prob，计算并打印记录 train_acc（各折折内平均概率在 X_tr 上准确率的均值）、oof_acc、oof_logloss、fold_mean、fold_std、fold_scores、train_val_gap (= train_acc - oof_acc)、test_pos_rate，校验无 NaN/Inf 且长度分别为 8693/4277 后落盘。",
+      "expected_artifacts": [
+        "outputs/exp006_lgbm_reg_spatial_oof.npy",
+        "outputs/exp006_lgbm_reg_spatial_test.npy",
+        "multi_agent/state/round_1_exp006_lgbm_reg_spatial_result.json"
+      ]
+    },
+    {
+      "exp_id": "exp007_catboost_oblivious",
+      "script_path": "src/exp007_catboost_oblivious.py",
+      "model_family": "catboost",
+      "hypothesis": "CatBoost 对称树（Oblivious Trees）在同一层所有节点共享相同分裂特征与阈值，天然对 8693 行小样本表格数据具备强全局正则化与平滑概率输出特性，可有效杜绝 CabinNum 局部记忆并改善 0.35-0.65 边界带概率校准；其原生有序目标统计（Ordered CTR）和在线自动高阶类别组合无需手工目标编码即可无泄漏地捕获 Earth/Deck G 中 HomePlanet×Deck×Side×Destination×CryoSleep 的复杂交互，与 Leaf-wise LightGBM 和 Depth-wise XGBoost 形成最高结构互补性。",
+      "feature_plan": "严格只读复用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 及 exp005c 的 25 个基准特征（绝不修改 src/features.py）。仅在本脚本内新增 4 个精简正交特征（共 29 个特征，遵守 L001）：(1) GroupNum：PassengerId 前缀转整数（0% 缺失纵向坐标）；(2) Deck_Side：Deck + '_' + Side 类别字符串；(3) HomePlanet_Destination：HomePlanet + '_' + Destination 类别字符串（直接暴露 Earth/Deck G 休眠群体的目的地概率差异）；(4) CabinRegion：将 CabinNum 按固定物理步长 150 离散化（floor(CabinNum / 150) 转为字符串，缺失记为 '__MISSING__'，纯行级确定性规则，零泄漏），供 CatBoost 原生 CTR 与 Deck/Side/CryoSleep 形成粗粒度空间区域交互。将全部类别特征（HomePlanet, CryoSleep, Destination, VIP, Deck, Side, Deck_Side, HomePlanet_Destination, CabinRegion，共 9 个）安全转为字符串并将缺失值统一填充为 '__MISSING__' 后通过 cat_features 直接传入 CatBoost（严禁在折外构造任何人工目标编码）。数值列保留 NaN 由 CatBoost 原生缺失处理机制处理。",
+      "model_config": "严格使用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。设置环境变量 OMP_NUM_THREADS=4。模型为 catboost.CatBoostClassifier：loss_function='Logloss', eval_metric='Logloss', iterations=3000, learning_rate=0.03, depth=6, l2_leaf_reg=10.0, random_strength=2.0, bagging_temperature=0.8, rsm=0.80, one_hot_max_size=10, early_stopping_rounds=120, thread_count=4, allow_writing_files=False, verbose=False。每折内使用 3 个随机种子（seeds=[42, 1024, 2025]）通过 Pool(..., cat_features=cat_cols) 拟合，eval_set 为验证折 Pool 并启用 use_best_model=True，对 3 种子概率取算术平均作为该折 tr_prob / va_prob / te_prob。完整计算、打印并落盘 train_acc、oof_acc、oof_logloss、fold_mean、fold_std、fold_scores、train_val_gap (= train_acc - oof_acc)、test_pos_rate，校验输出长度（8693/4277）且无 NaN/Inf。",
+      "expected_artifacts": [
+        "outputs/exp007_catboost_oblivious_oof.npy",
+        "outputs/exp007_catboost_oblivious_test.npy",
+        "multi_agent/state/round_1_exp007_catboost_oblivious_result.json"
+      ]
+    },
+    {
+      "exp_id": "exp008_xgboost_depthwise_logspend",
+      "script_path": "src/exp008_xgboost_depthwise_logspend.py",
+      "model_family": "xgboost",
+      "hypothesis": "XGBoost (tree_method='hist', grow_policy='depthwise') 采用平衡深度优先分裂并同时结合二阶梯度叶子权重下限 (min_child_weight)、最小分裂增益阈值 (gamma) 与强 L1/L2 惩罚，对噪声分裂具备与 Leaf-wise/对称树迥异的抑制机制。鉴于 5 项原始消费列偏度高达 6.36~12.70 且 BasicSpend 与 LuxurySpend 具有截然相反的运输概率方向，本实验对消费列执行原位 log1p 压缩并构建单一尺度不变对比轴 LogBasicMinusLuxury，在保持特征表征极致紧凑正交的同时，为三大家族集成提供不同于原始尺度特征的高泛化概率视角。",
+      "feature_plan": "严格只读复用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 及 exp005c 的 25 个基准特征（绝不修改 src/features.py）。在独立脚本内部对强右偏的 8 个金额列（RoomService, FoodCourt, ShoppingMall, Spa, VRDeck, TotalSpend, LuxurySpend, BasicSpend）执行原位 np.log1p 变换（不额外复制原始金额列，杜绝 L001 冗余共线；保留原始 NaN 以复用 XGBoost 原生缺失方向学习）。仅新增 4 个精简正交特征（共 29 个特征，遵守 L001）：(1) LogBasicMinusLuxury = log1p(BasicSpend) - log1p(LuxurySpend)（单轴刻画正向基础消费与负向奢侈消费的净倾向，高区分度分离 Earth 活跃消费者）；(2) GroupNum：PassengerId 前缀转整数（0% 缺失纵向坐标）；(3) CabinNumRelInDeck：CabinNum / fold_train_deck_max（各 Deck 的 max 严格在每折 X_tr 内拟合后再 transform X_va 与 X_te，零泄漏）；(4) Deck_Side：Deck + '_' + Side 拼接类别特征。所有类别列（含 Deck_Side）在每折内调用 encode_categoricals_per_fold 严格按 X_tr 词表转为 pandas category，传入 XGBoost 原生类别支持（enable_categorical=True）。",
+      "model_config": "严格使用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。设置环境变量 OMP_NUM_THREADS=4、OPENBLAS_NUM_THREADS=4。模型为 xgboost.XGBClassifier：objective='binary:logistic', eval_metric='logloss', tree_method='hist', grow_policy='depthwise', enable_categorical=True, max_cat_to_onehot=6, n_estimators=2500, learning_rate=0.02, max_depth=4, min_child_weight=18, gamma=0.25, subsample=0.80, colsample_bytree=0.70, colsample_bylevel=0.85, reg_alpha=1.0, reg_lambda=10.0, early_stopping_rounds=100, n_jobs=4。每折内使用 5 个随机种子（seeds=[42, 1024, 2025, 777, 9999]）拟合，fit 时传入 eval_set=[(X_va, y_va)] 与 verbose=False，对 5 种子预测概率取算术平均作为该折 tr_prob / va_prob / te_prob。完整计算、打印并落盘 train_acc、oof_acc、oof_logloss、fold_mean、fold_std、fold_scores、train_val_gap (= train_acc - oof_acc)、test_pos_rate，校验输出长度（8693/4277）且无 NaN/Inf。",
+      "expected_artifacts": [
+        "outputs/exp008_xgboost_depthwise_logspend_oof.npy",
+        "outputs/exp008_xgboost_depthwise_logspend_test.npy",
+        "multi_agent/state/round_1_exp008_xgboost_depthwise_logspend_result.json"
+      ]
+    }
+  ]
+}

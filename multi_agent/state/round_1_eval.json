@@ -1,0 +1,481 @@
+{
+  "round": 1,
+  "evaluator": "Evaluation Agent (Neon)",
+  "reference_baseline": {
+    "exp_id": "exp005c_plus_spend_ratio",
+    "oof_acc": 0.815254,
+    "oof_logloss": 0.376217,
+    "train_acc": 0.883239,
+    "train_val_gap": 0.067986,
+    "fold_mean": 0.815253,
+    "fold_std": 0.006532,
+    "deck_g_acc": 0.710043,
+    "earth_acc": 0.738105,
+    "boundary_035_065_acc": 0.553403,
+    "test_pos_rate": 0.520692,
+    "public_lb": 0.80383
+  },
+  "leakage_audit": {
+    "exp006_lgbm_reg_spatial": {
+      "passed": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "overfitting_gate_passed": true,
+      "issues": []
+    },
+    "exp007_catboost_oblivious": {
+      "passed": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "overfitting_gate_passed": false,
+      "issues": [
+        "[OVERFITTING_GATE_WARNING] Zero data leakage and 100% code/thread compliant, but train_val_gap=0.058495 exceeds the Round 1 / L002 overfitting gate (<= 0.055) by +0.003495."
+      ]
+    },
+    "exp008_xgboost_depthwise_logspend": {
+      "passed": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "overfitting_gate_passed": true,
+      "issues": []
+    },
+    "shared_files_integrity": {
+      "passed": true,
+      "files_checked": [
+        "src/cv_framework.py",
+        "src/features.py",
+        "experiments.md"
+      ],
+      "issues": [],
+      "notes": "All shared files confirmed untouched during Round 1 via timestamps. Known Round 0 note: src/features.py uses X-only transductive Surname counts/mapping (zero target usage); inherited identically across all models."
+    }
+  },
+  "verified_experiments": {
+    "exp005c_plus_spend_ratio": {
+      "round": 0,
+      "model_family": "lightgbm",
+      "oof_acc": 0.815254,
+      "oof_logloss": 0.376217,
+      "train_acc": 0.883239,
+      "train_val_gap": 0.067986,
+      "overfitting_gate_passed": false,
+      "fold_mean": 0.815253,
+      "fold_std": 0.006532,
+      "deck_g_acc": 0.710043,
+      "delta_deck_g_vs_exp005c": 0.0,
+      "earth_acc": 0.738105,
+      "boundary_035_065_acc": 0.553403,
+      "delta_vs_exp005c": 0.0,
+      "delta_logloss_vs_exp005c": 0.0,
+      "test_pos_rate": 0.520692,
+      "json_repro_verified": true
+    },
+    "exp006_lgbm_reg_spatial": {
+      "round": 1,
+      "model_family": "lightgbm",
+      "oof_acc": 0.814563,
+      "oof_logloss": 0.377831,
+      "train_acc": 0.863453,
+      "train_val_gap": 0.04889,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.814562,
+      "fold_std": 0.007702,
+      "fold_scores": [
+        0.812536,
+        0.829212,
+        0.813686,
+        0.806674,
+        0.810702
+      ],
+      "deck_g_acc": 0.710825,
+      "delta_deck_g_vs_exp005c": 0.000782,
+      "earth_acc": 0.737893,
+      "boundary_035_065_acc": 0.554974,
+      "delta_vs_exp005c": -0.00069,
+      "delta_logloss_vs_exp005c": 0.001614,
+      "test_pos_rate": 0.509469,
+      "json_repro_verified": true
+    },
+    "exp007_catboost_oblivious": {
+      "round": 1,
+      "model_family": "catboost",
+      "oof_acc": 0.816979,
+      "oof_logloss": 0.373676,
+      "train_acc": 0.875474,
+      "train_val_gap": 0.058495,
+      "overfitting_gate_passed": false,
+      "fold_mean": 0.816978,
+      "fold_std": 0.007192,
+      "fold_scores": [
+        0.813111,
+        0.825762,
+        0.822887,
+        0.817606,
+        0.805524
+      ],
+      "deck_g_acc": 0.710434,
+      "delta_deck_g_vs_exp005c": 0.000391,
+      "earth_acc": 0.741716,
+      "boundary_035_065_acc": 0.564398,
+      "delta_vs_exp005c": 0.001726,
+      "delta_logloss_vs_exp005c": -0.002541,
+      "test_pos_rate": 0.509002,
+      "json_repro_verified": true
+    },
+    "exp008_xgboost_depthwise_logspend": {
+      "round": 1,
+      "model_family": "xgboost",
+      "oof_acc": 0.811918,
+      "oof_logloss": 0.3814,
+      "train_acc": 0.852956,
+      "train_val_gap": 0.041039,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.811916,
+      "fold_std": 0.008544,
+      "fold_scores": [
+        0.812536,
+        0.826337,
+        0.814261,
+        0.803222,
+        0.803222
+      ],
+      "deck_g_acc": 0.707308,
+      "delta_deck_g_vs_exp005c": -0.002735,
+      "earth_acc": 0.735344,
+      "boundary_035_065_acc": 0.545026,
+      "delta_vs_exp005c": -0.003336,
+      "delta_logloss_vs_exp005c": 0.005183,
+      "test_pos_rate": 0.510638,
+      "json_repro_verified": true
+    }
+  },
+  "diversity_analysis": {
+    "core_4_pearson_corr": {
+      "exp005c_plus_spend_ratio": {
+        "exp005c_plus_spend_ratio": 1.0,
+        "exp006_lgbm_reg_spatial": 0.9843,
+        "exp007_catboost_oblivious": 0.9829,
+        "exp008_xgboost_depthwise_logspend": 0.9818
+      },
+      "exp006_lgbm_reg_spatial": {
+        "exp005c_plus_spend_ratio": 0.9843,
+        "exp006_lgbm_reg_spatial": 1.0,
+        "exp007_catboost_oblivious": 0.9901,
+        "exp008_xgboost_depthwise_logspend": 0.9974
+      },
+      "exp007_catboost_oblivious": {
+        "exp005c_plus_spend_ratio": 0.9829,
+        "exp006_lgbm_reg_spatial": 0.9901,
+        "exp007_catboost_oblivious": 1.0,
+        "exp008_xgboost_depthwise_logspend": 0.9889
+      },
+      "exp008_xgboost_depthwise_logspend": {
+        "exp005c_plus_spend_ratio": 0.9818,
+        "exp006_lgbm_reg_spatial": 0.9974,
+        "exp007_catboost_oblivious": 0.9889,
+        "exp008_xgboost_depthwise_logspend": 1.0
+      }
+    },
+    "core_4_deck_g_pearson_corr": {
+      "exp005c_vs_exp007": 0.9676,
+      "exp005c_vs_exp008": 0.9712,
+      "exp005c_vs_exp006": 0.975,
+      "exp007_vs_exp008": 0.9778,
+      "exp006_vs_exp007": 0.98,
+      "exp006_vs_exp008": 0.9969
+    },
+    "core_4_prediction_disagreement_pct": {
+      "exp005c_vs_exp007": 5.86,
+      "exp005c_vs_exp008": 5.65,
+      "exp005c_vs_exp006": 5.18,
+      "exp007_vs_exp008": 4.69,
+      "exp006_vs_exp007": 4.15,
+      "exp006_vs_exp008": 2.06
+    },
+    "key_finding": "exp006 (LGBM Reg) and exp008 (XGBoost log1p) are 0.9974 correlated (0.9969 on Deck G, only 2.06% disagreement) because monotonic log1p does not alter tree split geometry and both used nearly identical 29-feature sets with heavy regularization. Genuine diversity comes primarily from CatBoost (exp007) vs LightGBM (exp005c/exp006)."
+  },
+  "ensemble_results": [
+    {
+      "method": "All_4Core | In-Fold Non-Negative Ridge Stacking (alpha=10.0, positive=True)",
+      "selected": true,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.357235,
+        "exp006_lgbm_reg_spatial": 0.149572,
+        "exp007_catboost_oblivious": 0.481631,
+        "exp008_xgboost_depthwise_logspend": 0.016826,
+        "intercept": -0.000528
+      },
+      "oof_acc": 0.819395,
+      "oof_logloss": 0.371344,
+      "oof_brier": 0.120829,
+      "fold_mean": 0.819394,
+      "fold_std": 0.005936,
+      "fold_scores": [
+        0.815986,
+        0.828637,
+        0.824037,
+        0.815305,
+        0.813003
+      ],
+      "deck_g_acc": 0.715123,
+      "deck_g_cryo_acc": 0.662222,
+      "boundary_035_065_acc": 0.573298,
+      "delta_vs_exp005c": 0.004141,
+      "delta_vs_best_single": 0.002416,
+      "test_pos_rate": 0.514847,
+      "submission_path": "submissions/round_1_ensemble.csv",
+      "sanity_check_passed": true,
+      "selection_rationale": "Strictly fit inside each StratifiedGroupKFold fold with non-negativity constraint (zero collinear sign-flip risk, tiny weight std <= 0.0275, near-zero intercept -0.0005). Simultaneously dominates every single model on OOF Acc (0.81940), OOF LogLoss (0.37134), Fold Std (0.00594), Earth/Deck G Acc (0.71512), Deck G CryoSleep Acc (0.66222), and exp005c boundary band (+1.99pp)."
+    },
+    {
+      "method": "Top3_Div | In-Fold Non-Negative Ridge Stacking (alpha=10.0, positive=True)",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.384,
+        "exp007_catboost_oblivious": 0.5196,
+        "exp008_xgboost_depthwise_logspend": 0.1018,
+        "intercept": -0.0005
+      },
+      "oof_acc": 0.819165,
+      "oof_logloss": 0.371407,
+      "fold_std": 0.0063,
+      "deck_g_acc": 0.715123,
+      "test_pos_rate": 0.5158,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "All_4Core | In-Fold Simplex L2-Regularized Blend (alpha=5.0, w>=0, sum=1)",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.3633,
+        "exp006_lgbm_reg_spatial": 0.1018,
+        "exp007_catboost_oblivious": 0.5349,
+        "exp008_xgboost_depthwise_logspend": 0.0
+      },
+      "oof_acc": 0.818935,
+      "oof_logloss": 0.371937,
+      "fold_std": 0.00628,
+      "deck_g_acc": 0.713951,
+      "test_pos_rate": 0.512,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "All_4Core | In-Fold SLSQP-LogLoss (Logit Space, w>=0, sum=1)",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.4173,
+        "exp006_lgbm_reg_spatial": 0.0133,
+        "exp007_catboost_oblivious": 0.5694,
+        "exp008_xgboost_depthwise_logspend": 0.0
+      },
+      "oof_acc": 0.81859,
+      "oof_logloss": 0.371629,
+      "fold_std": 0.00591,
+      "deck_g_acc": 0.712778,
+      "test_pos_rate": 0.5132,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "All_4Core | In-Fold LogReg Stacking (Logit Space, C=0.05) [NOT SELECTED: negative collinear weight]",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.4109,
+        "exp006_lgbm_reg_spatial": 0.231,
+        "exp007_catboost_oblivious": 0.5819,
+        "exp008_xgboost_depthwise_logspend": -0.1925,
+        "intercept": 0.0276
+      },
+      "oof_acc": 0.819625,
+      "oof_logloss": 0.371216,
+      "fold_std": 0.00566,
+      "deck_g_acc": 0.715123,
+      "test_pos_rate": 0.5205,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "rejection_note": "Assigns negative weight (-0.1925) to exp008 to offset its 0.9974 collinearity with exp006 and adds positive intercept shift (+0.0276, raising TestPos% to 0.5205). Rejected in favor of non-negative Ridge for LB robustness."
+    },
+    {
+      "method": "Top3_Div (005c+007+008) | In-Fold Inverse-LogLoss",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.3341,
+        "exp007_catboost_oblivious": 0.3364,
+        "exp008_xgboost_depthwise_logspend": 0.3295
+      },
+      "oof_acc": 0.817899,
+      "oof_logloss": 0.373361,
+      "fold_std": 0.00487,
+      "deck_g_acc": 0.715514,
+      "test_pos_rate": 0.5123,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "All_4Core | Equal-Weight Prob Average",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.25,
+        "exp006_lgbm_reg_spatial": 0.25,
+        "exp007_catboost_oblivious": 0.25,
+        "exp008_xgboost_depthwise_logspend": 0.25
+      },
+      "oof_acc": 0.816404,
+      "oof_logloss": 0.373909,
+      "fold_std": 0.00528,
+      "deck_g_acc": 0.712388,
+      "test_pos_rate": 0.5118,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "R1_3Fam Only (006+007+008) | In-Fold Non-Negative Ridge (alpha=10.0, positive=True)",
+      "selected": false,
+      "models": [
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp006_lgbm_reg_spatial": 0.2781,
+        "exp007_catboost_oblivious": 0.6228,
+        "exp008_xgboost_depthwise_logspend": 0.0992,
+        "intercept": 0.0021
+      },
+      "oof_acc": 0.816404,
+      "oof_logloss": 0.373599,
+      "fold_std": 0.00653,
+      "deck_g_acc": 0.710434,
+      "test_pos_rate": 0.5113,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "R1_3Fam Only (006+007+008) | Equal-Weight Prob Average",
+      "selected": false,
+      "models": [
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp006_lgbm_reg_spatial": 0.3333,
+        "exp007_catboost_oblivious": 0.3333,
+        "exp008_xgboost_depthwise_logspend": 0.3333
+      },
+      "oof_acc": 0.816404,
+      "oof_logloss": 0.375688,
+      "fold_std": 0.00658,
+      "deck_g_acc": 0.715905,
+      "test_pos_rate": 0.5078,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "All_4Core | In-Fold Rank Average",
+      "selected": false,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.25,
+        "exp006_lgbm_reg_spatial": 0.25,
+        "exp007_catboost_oblivious": 0.25,
+        "exp008_xgboost_depthwise_logspend": 0.25
+      },
+      "oof_acc": 0.815944,
+      "oof_logloss": 0.40816,
+      "fold_std": 0.00531,
+      "deck_g_acc": 0.711215,
+      "test_pos_rate": 0.5064,
+      "submission_path": null,
+      "sanity_check_passed": null
+    }
+  ],
+  "best_single_oof": {
+    "exp_id": "exp007_catboost_oblivious",
+    "model_family": "catboost",
+    "oof_acc": 0.816979,
+    "oof_logloss": 0.373676,
+    "fold_std": 0.007192,
+    "train_val_gap": 0.058495,
+    "deck_g_acc": 0.710434
+  },
+  "best_ensemble_oof": {
+    "method": "All_4Core | In-Fold Non-Negative Ridge Stacking (alpha=10.0, positive=True)",
+    "oof_acc": 0.819395,
+    "oof_logloss": 0.371344,
+    "fold_std": 0.005936,
+    "deck_g_acc": 0.715123,
+    "test_pos_rate": 0.514847,
+    "submission_path": "submissions/round_1_ensemble.csv",
+    "sanity_check_passed": true
+  },
+  "issues_found": [
+    "Overfitting gate miss on exp007_catboost_oblivious: train_val_gap=0.058495 slightly exceeds the L002 / Round 1 gate of <= 0.055 (+0.003495), even though it is the strongest single model (OOF Acc=0.816979, LogLoss=0.373676).",
+    "High collinearity between exp006 (LGBM Reg) and exp008 (XGBoost log1p): Pearson r=0.9974 (0.9969 on Deck G, 2.06% disagreement). Monotonic log1p transforms did not create genuine structural divergence for tree models, and exp008 is slightly underfit (OOF Acc=0.811918, LogLoss=0.381400, gap=0.041039), causing it to receive near-zero weight (0.0168) in the 4-model ensemble.",
+    "Round 1 3-model ensemble alone (006+007+008, max 0.81652 with Ridge / 0.81640 Equal-Weight) does not beat single exp007 (0.81698) because exp006 and exp008 are collinear and weaker than exp007; including exp005c (which has lower correlation 0.9829 with exp007) is currently required to jump to 0.81940, despite exp005c's higher train_val_gap (0.0680).",
+    "Earth/Deck G CryoSleep=True (n=1350) remains the largest single error bottleneck: single-model accuracy stays at 0.651-0.659 (ensemble reaches 0.66222), showing spatial/group/age interactions on zero-spend Earth/G passengers still have untapped signal."
+  ],
+  "recommended_next_steps": [
+    "Tighten CatBoost regularization in Round 2 (e.g., depth=5, l2_leaf_reg=15-20, min_data_in_leaf=30-50, or higher random_strength) to bring train_val_gap strictly <= 0.055 while preserving or improving its 0.8170 OOF Acc and 0.3737 LogLoss.",
+    "Re-tune XGBoost (relax over-aggressive regularization: e.g., max_depth=5, min_child_weight=8-12, gamma=0.05-0.15, plus distinct feature representation such as target/frequency-free group spatial aggregates or lossguide vs depthwise) so XGBoost reaches >= 0.8155 OOF Acc with lower correlation (< 0.990) to LightGBM.",
+    "Build a genuinely non-tree 4th model family (e.g., sklearn MLPClassifier with QuantileTransformer/StandardScaler + OneHotEncoder + spline/periodic spatial features on CabinNum/GroupNum, strictly fit inside each fold, or Regularized LogisticRegression/GAM-style SplineTransformer pipeline) to inject true non-tree diversity (target Pearson r < 0.96 vs GBDTs) and reduce reliance on high-gap exp005c.",
+    "Conduct targeted Round 2 feature engineering for Earth/Deck G (especially CryoSleep=True and zero-spend children Age<=12): e.g., fold-safe local spatial density/smoothness or Group-level non-target context (GroupCryoRate, GroupMeanAge, GroupHasAdult, GroupTotalSpend/HasAnySpenderInGroup — strictly X-only, zero target leakage) and controlled ablation.",
+    "Submit submissions/round_1_ensemble.csv (or verify on Public LB if quota allows) to confirm whether the +0.00414 OOF jump and -0.00487 LogLoss gain translate into Public LB improvement over exp005c's 0.80383."
+  ]
+}

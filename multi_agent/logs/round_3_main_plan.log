@@ -1,0 +1,10 @@
+=== ROLE: round3_main_plan | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 3 轮全局规划并写入 [round_3_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_brief.json)（JSON 校验通过，未修改任何模型或共享代码）。
+
+**本轮 3 条核心方向（均严格执行 `<= 150s` 硬时长预算、阶段性 checkpoint 落盘、线程 `<= 4` 与 `GroupA` 升级）：**
+1. **`exp012_catboost_reg_groupa`（CatBoost）**：`<= 45` 次拟合，禁用 LOO/LOO2，直接回收 Round 2 已验证的 `S1_plus_GroupA`（`OOF ~0.8201, gap ~0.0429, Deck G ~0.7214`）突破并做紧凑正则与 5-seed 收敛。
+2. **`exp013_xgboost_depthwise_groupa`（XGBoost）**：`<= 55` 次拟合，禁用 `lossguide`，强制 `depthwise` + 强列采样 + `GroupA` 与非单调消费结构/折内频次 + `L008` 复合选择规则，目标 `OOF >= 0.8165` 且与 `exp006` 相关度 `r <= 0.993`。
+3. **`exp014_nontree_mlp_groupa`（Non-Tree MLP）**：`<= 35` 次拟合，接入 `GroupA`、修复重复 `log1p` 缺陷、将全局相关度门禁修正为 `r < 0.980`（监控边界带/Deck G `r < 0.95`），补齐光滑边界第 4 家族。
+
+**本轮闭环目标**：彻底剔除超限历史模型 `exp005c`/`exp007`，以 4 个全合规（`train_val_gap <= 0.055`）家族（`exp012 + exp013 + exp014 + exp006`）经严格折内非负融合实现 OOF Accuracy 严格超越所有单模型且 `>= 0.8205`（冲刺 `>= 0.8215`），交付通过全部 5 项 Sanity Check 的 `submissions/final_ensemble.csv`。

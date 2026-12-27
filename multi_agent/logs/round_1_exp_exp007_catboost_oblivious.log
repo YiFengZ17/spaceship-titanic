@@ -1,0 +1,29 @@
+=== ROLE: round1_exp_exp007_catboost_oblivious | MODEL: gemini-4-hydrogen-high ===
+
+root agent idle; waiting up to 7m0s for 1 background task(s)
+已编写 [exp007_catboost_oblivious.py](file:///home/yifeng/projects/spaceship-titanic/src/exp007_catboost_oblivious.py) 并启动实验训练（5 折 StratifiedGroupKFold × 3 种子 CatBoost，`thread_count=4`），正在等待后台运行完成。
+已完成 Round 1 实验 **`exp007_catboost_oblivious`** 的实现、运行与校验（exit code 0）。
+
+### 1. 实现与工程合规
+- **实验脚本**：[exp007_catboost_oblivious.py](file:///home/yifeng/projects/spaceship-titanic/src/exp007_catboost_oblivious.py)
+  - 只读复用 [features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py) 的 `build_features(..., apply_logic_impute=True)` 与 `exp005c_plus_spend_ratio` 25 维基准特征，新增 4 个行级确定性正交特征：`GroupNum`、`Deck_Side`、`HomePlanet_Destination`、`CabinRegion`（共 `29` 维，其中 `9` 个类别特征转为无缺失字符串 `"__MISSING__"` 传入 CatBoost `Pool`）。
+  - 使用与 [cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py) 一致的 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)`，每折断言 `len(set(groups[tr_idx]) & set(groups[va_idx])) == 0`，折内采用 `seeds=[42, 1024, 2025]` 三种子概率平均。
+  - 显式设置 `OMP_NUM_THREADS=4`、`OPENBLAS_NUM_THREADS=4`、`MKL_NUM_THREADS=4` 及 `thread_count=4`，未修改任何共享或受保护文件。
+
+### 2. 核心指标汇总
+| 指标 | 数值 |
+| --- | --- |
+| **OOF Accuracy** | **0.81698** (`0.816979`) |
+| **OOF LogLoss** | **0.37368** (`0.373676`) |
+| **Train Accuracy** | 0.87547 (`0.875474`) |
+| **Train-Val Gap** | +0.05850 (`0.058495`) |
+| **Fold Mean ± Std** | 0.81698 ± 0.00719 |
+| **Fold Scores** | `[0.813111, 0.825762, 0.822887, 0.817606, 0.805524]` |
+| **Test Pos Rate** | 0.5090 (`0.509002`) |
+
+- **Top 特征重要性（CatBoost PredictionValuesChange）**：`LuxuryRatio` (16.80)、`Deck_Side` (8.05)、`HomePlanet` (7.74)、`LuxurySpend` (7.47)、`Deck` (6.56)、`HomePlanet_Destination` (5.97)、`CabinRegion` (4.67)。新增的 3 个交互/区域类别特征均进入前 7。
+
+### 3. 产出文件校验
+- OOF 概率：[exp007_catboost_oblivious_oof.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp007_catboost_oblivious_oof.npy) — shape `(8693,)`，`float64`，无 NaN/Inf（范围 `[0.001689, 0.999164]`）。
+- Test 概率：[exp007_catboost_oblivious_test.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp007_catboost_oblivious_test.npy) — shape `(4277,)`，`float64`，无 NaN/Inf（范围 `[0.002518, 0.998722]`）。
+- 结构化结果：[round_1_exp007_catboost_oblivious_result.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_exp007_catboost_oblivious_result.json) — `status: "success"`。

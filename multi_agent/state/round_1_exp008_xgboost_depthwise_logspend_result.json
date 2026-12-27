@@ -1,0 +1,25 @@
+{
+  "exp_id": "exp008_xgboost_depthwise_logspend",
+  "round": 1,
+  "script_path": "src/exp008_xgboost_depthwise_logspend.py",
+  "model_family": "xgboost",
+  "status": "success",
+  "oof_acc": 0.811918,
+  "oof_logloss": 0.3814,
+  "train_acc": 0.852956,
+  "train_val_gap": 0.041039,
+  "fold_mean": 0.811916,
+  "fold_std": 0.008544,
+  "fold_scores": [
+    0.812536,
+    0.826337,
+    0.814261,
+    0.803222,
+    0.803222
+  ],
+  "test_pos_rate": 0.510638,
+  "num_features": 29,
+  "notes": "Depth-wise XGBoost (max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0) with in-place log1p spend + 4 orthogonal features (LogBasicMinusLuxury, GroupNum, CabinNumRelInDeck, Deck_Side) and 5-seed per-fold bagging. Avg best_iter per fold=[832, 1351, 1249, 1094, 1148].",
+  "oof_path": "outputs/exp008_xgboost_depthwise_logspend_oof.npy",
+  "test_path": "outputs/exp008_xgboost_depthwise_logspend_test.npy"
+}

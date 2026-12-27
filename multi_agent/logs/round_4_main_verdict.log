@@ -1,0 +1,20 @@
+=== ROLE: round4_main_verdict | CLI: agy | MODEL: gemini-4-neon-high ===
+
+### Round 4 独立验收结论：**通过并正式交付（`"deliver": true`）**
+
+已写入验收决定 [round_4_verdict.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_verdict.json)，并将最终胜出提交文件 [round_4_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_4_ensemble.csv) 复制并独立复核为 [final_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/final_ensemble.csv)。
+
+#### 5 项交付硬标准逐项核验
+1. **零数据泄漏（通过）**：[round_4_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_eval.json) 中 `exp016`~`exp019`（含嵌套折内平滑 TE 与折内预处理）及共享文件完整性 `leakage_audit` 全部 `passed=true`，指标复算误差 `0.0e+00`，线程均 `<= 4`。
+2. **多模型家族 >= 3（超额通过，4 家族）**：入围最终融合的全部为 Round 4 纯合规（`train_val_gap <= 0.055`）、多种子异构模型：
+   - **CatBoost** (`exp016`, 5-seed)：OOF Acc `0.818360` / LL `0.373654` / Gap `0.046704`
+   - **LightGBM** (`exp017`, 5-seed)：OOF Acc `0.816634` / 全赛最低单模型 LL `0.372803` / Gap `0.053261`
+   - **XGBoost** (`exp018`, 5-seed)：最强无偏多种子单模型 OOF Acc `0.818935` / LL `0.373781` / Deck G `0.720203` / Gap `0.044231`
+   - **MLP 非树第 4 家族** (`exp019`, 4-seed)：OOF Acc `0.814103` / LL `0.390892` / Gap `0.029276` / Deck G Cryo `0.671111`（历史单模型新高）
+3. **融合严格超越所有单模型且 `>= 0.8180`、过拟合显著改善（通过）**：
+   - 纯合规 4 家族严格折内非负融合（`R4_4Fam_Pure | In-Fold Regularized Simplex LogLoss, reg=0.02`，权重 `31.41% / 29.69% / 26.41% / 12.49%`，`max_weight_fold_std=0.014387`，彻底剔除 `exp005c`/`exp007`/`exp012`）达到 **OOF Acc = `0.821351`**：
+     - 严格高于最强无偏 5-seed 单模型 `exp018`（`0.818935`，**`+0.002416`**）与历史最高含 1-seed 单模型 `exp012`（`0.821120`，**`+0.000231`**）；
+     - 较基准 `exp005c`（`0.815254`）提升 **`+0.006097` (+0.610pp)**，较 `round_3_ensemble`（`0.819855`）提升 **`+0.001496`**；
+     - OOF LogLoss（`0.372002`）、Brier（`0.120502`）、Deck G（`0.725283`，`+1.524pp`）与 Deck G Cryo（`0.675556`，`+1.704pp`）全面优于所有单模型，且 4 个入围单模型 `train_val_gap` 均压降至 `0.0293~0.0533`（相对 `exp005c` 的 `0.067985` 显著改善）。
+4. **迭代沉淀 >= 2 轮（通过）**：已完成 4 轮完整迭代与 20 项实验（见 [experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md)），沉淀 `L000`~`L020` 共 21 条经验（见 [lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json)），此时收口避免小样本 OOF 过拟合。
+5. **最终提交文件 5 项 Sanity Check（通过）**：[final_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/final_ensemble.csv) 与 `round_4_ensemble.csv` 逐字节一致，已独立复核通过行数 `4277`、列名匹配、`PassengerId` 顺序与 [sample_submission.csv](file:///home/yifeng/projects/spaceship-titanic/data/raw/sample_submission.csv) 完全一致、零 NaN、`Transported` 为 `bool` 且正类率 `0.516016`（位于 `[0.49, 0.52]`）。

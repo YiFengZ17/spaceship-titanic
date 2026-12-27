@@ -1,0 +1,36 @@
+=== ROLE: round1_exp_exp008_xgboost_depthwise_logspend | MODEL: gemini-4-hydrogen-high ===
+
+root agent idle; waiting up to 7m0s for 1 background task(s)
+已创建并启动实验脚本 [exp008_xgboost_depthwise_logspend.py](file:///home/yifeng/projects/spaceship-titanic/src/exp008_xgboost_depthwise_logspend.py)（Fold 1 已完成，正在继续运行其余 4 折），等待实验运行结束通知。
+实验 `exp008_xgboost_depthwise_logspend` 已完成并成功通过全部校验（exit code 0）。
+
+### 1. 核心实现与零泄漏约束
+- 实验脚本：[exp008_xgboost_depthwise_logspend.py](file:///home/yifeng/projects/spaceship-titanic/src/exp008_xgboost_depthwise_logspend.py)
+- 特征工程（共 29 个特征，其中 7 个类别特征）：
+  - 只读复用 [features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py) 的 `build_features(train, test, apply_logic_impute=True)` 与 `exp005c_plus_spend_ratio` 25 个基准特征；
+  - 对 8 个金额列（`RoomService`, `FoodCourt`, `ShoppingMall`, `Spa`, `VRDeck`, `TotalSpend`, `LuxurySpend`, `BasicSpend`）原位执行 `np.log1p`（保留原始 `NaN`）；
+  - 新增 4 个正交特征：`LogBasicMinusLuxury`、`GroupNum`、`Deck_Side`（以上为静态行级特征）以及 `CabinNumRelInDeck`（严格在每折 `X_tr` 内计算各 `Deck` 的 `CabinNum` 最大值并回退全局最大值后映射至 `X_va` / `X_te`）。
+- 交叉验证与模型配置：
+  - 复用 [cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py) 的 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` 与 `encode_categoricals_per_fold`，每折执行 `assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0`；
+  - 显式设置 `OMP_NUM_THREADS=4`、`OPENBLAS_NUM_THREADS=4`、`MKL_NUM_THREADS=4` 与 `n_jobs=4`；
+  - 使用 `XGBClassifier(tree_method="hist", grow_policy="depthwise", enable_categorical=True, max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0, ...)` 进行折内 5 种子（`[42, 1024, 2025, 777, 9999]`）概率平均。
+
+### 2. 实验结果汇总
+| 指标 | 数值 |
+| :--- | :--- |
+| **OOF Accuracy** | `0.81192` (`0.811918`) |
+| **OOF LogLoss** | `0.38140` |
+| **Train Accuracy** | `0.85296` (`0.852956`) |
+| **Train-Val Gap** | `+0.04104` (`0.041039`，低于 `0.055` 控制上限) |
+| **Fold Mean ± Std** | `0.81192 ± 0.00854` |
+| **Fold Scores** | `[0.812536, 0.826337, 0.814261, 0.803222, 0.803222]` |
+| **Test True% (`test_pos_rate`)** | `0.5106` (`0.510638`) |
+| **Avg Best Iter / Fold** | `[832, 1351, 1249, 1094, 1148]` |
+
+- **Top 特征增益（mean gain）**：`LuxuryRatio` (`83.83`)、`HasSpend` (`58.93`)、`LogBasicMinusLuxury` (`39.26`，排名第 3)、`HomePlanet` (`22.07`)、`LuxurySpend` (`17.37`)；新增交互特征 `Deck_Side` (`7.68`) 也进入前 10。
+
+### 3. 产物与校验状态
+- OOF 预测：[exp008_xgboost_depthwise_logspend_oof.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp008_xgboost_depthwise_logspend_oof.npy)（`shape=(8693,)`, `float64`, 全部有限值, 范围 `[0.004047, 0.998492]`）
+- Test 预测：[exp008_xgboost_depthwise_logspend_test.npy](file:///home/yifeng/projects/spaceship-titanic/outputs/exp008_xgboost_depthwise_logspend_test.npy)（`shape=(4277,)`, `float64`, 全部有限值, 范围 `[0.005196, 0.997763]`）
+- 结构化结果：[round_1_exp008_xgboost_depthwise_logspend_result.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_exp008_xgboost_depthwise_logspend_result.json)
+- 隔离性：未修改 `src/cv_framework.py`、`src/features.py`、`experiments.md`、`multi_agent/lessons.json` 或其他实验脚本。

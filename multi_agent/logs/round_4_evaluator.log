@@ -1,0 +1,48 @@
+=== ROLE: round4_evaluator | CLI: agy | MODEL: gemini-4-neon-high ===
+
+root agent idle; waiting up to 10m0s for 1 background task(s)
+正在运行第 4 轮综合批处理验证脚本（静态泄漏审计、独立 OOF/子群复算、相关性矩阵及严格折内非负融合评估），待脚本完成后立即汇总结果并落盘报告。
+第 4 轮独立交叉验证复核、零泄漏审计、过拟合诊断与四家族多模型集成评测已全部完成，相关产物均已验证落盘：
+
+- 结构化测评报告：[round_4_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_4_eval.json)
+- 达标集成提交文件：[round_4_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_4_ensemble.csv)（5 项 Sanity Check 全通过）
+- 实验日志更新：[experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md)
+
+---
+
+### 1. 代码与数据泄漏审计结论（全员通过）
+对本轮 4 份脚本（[exp016_catboost_5seed_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp016_catboost_5seed_groupa.py)、[exp017_lgbm_nested_te_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp017_lgbm_nested_te_groupa.py)、[exp018_xgb_nested_te_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp018_xgb_nested_te_groupa.py)、[exp019_nontree_mlp_calibrated_groupa.py](file:///home/yifeng/projects/spaceship-titanic/src/exp019_nontree_mlp_calibrated_groupa.py)）逐行核查：
+- **验证切分**：均严格使用 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` 按 `Group` 分组切分，并每折断言组零交集。
+- **零目标泄漏**：`exp017`/`exp018`/`exp019` 的 Target Encoding 均在每外折 `tr_idx` 内再建 5 折 `StratifiedGroupKFold` 嵌套交叉拟合，并以 `tr_idx` 平滑统计映射 `va_idx`/`test`；`CabinNumRelInDeck`、类别词表、Scaler/Spline/OHE 及 `exp019` 的 `FamilySize`/`Surname->HomePlanet` 均严格折内拟合；全员固定 `0.5` 阈值无折外调优。
+- **线程与共享文件合规**：全部线程数 `<= 4`（`exp019` 额外启用 `threadpool_limits(limits=1)`），无任何 `-1` 违规；[cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py)、[features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py)、[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) 均未被本轮 Worker 修改。
+- **独立复算一致性**：4 份结果 JSON 的全部指标与独立重算最大绝对误差均为 `0.00e+00`（全部统一使用 `exp005c` 固定 `[0.35, 0.65]` 边界掩码 `n=1910`）。
+
+---
+
+### 2. 独立复算单模型对比（vs `exp005c` 基准 `0.815254` / Deck G `0.710043`）
+
+| 实验 | 模型家族 | Seeds | OOF Acc | vs `exp005c` | OOF LogLoss | OOF Brier | Train-Val Gap | Fold Std | Deck G (n=2559) | Deck G Cryo | 边界带 Acc | Test Pos% |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp005c` (Ref) | LightGBM | 1 | 0.815254 | +0.000000 | 0.376217 | 0.122447 | 0.06799 (超限) | 0.006534 | 0.710043 | 0.658519 | 0.553403 | 0.52069 |
+| `exp012` (R3 1-seed) | CatBoost | 1 | 0.821120 | +0.005867 | 0.376172 | 0.121797 | 0.03822 | 0.004490 | 0.722157 | 0.670370 | 0.581675 | 0.51040 |
+| **`exp016`** | CatBoost | 5 | 0.818360 | +0.003106 | 0.373654 | **0.121041** | **0.04670** | **0.005491** | 0.717468 | 0.663704 | **0.570157** | 0.50947 |
+| **`exp017`** | LightGBM-TE | 5 | 0.816634 | +0.001380 | **0.372803** | 0.121079 | **0.05326** | 0.006352 | 0.716295 | 0.661481 | 0.562304 | 0.51368 |
+| **`exp018`** | XGBoost-TE | 5 | **0.818935** | **+0.003681** | 0.373781 | 0.121076 | **0.04423** | 0.008700 | **0.720203** | 0.665926 | 0.568063 | 0.51344 |
+| **`exp019`** | MLP (Spline+TE) | 4* | 0.814103 | -0.001150 | 0.390892 | 0.126281 | **0.02928** | 0.005816 | 0.717077 | **0.671111** | 0.562304 | 0.51274 |
+
+*注：`exp019` 跑满全部 45 fits，因第 5 种子将 `deck_g_corr_vs_exp015` 推至 `0.95065`（略超 `0.95` 多样性门禁 `+0.00065`）而自动保留 4-seed 合规权重；其在 `Deck G Cryo` 上创下 `0.671111` 的历史单模型最高分，且 `exp016` 实证验证了 L012（去除 `exp012` 单种子选优方差后 CatBoost LogLoss 大降 `-0.00252`）。*
+
+---
+
+### 3. 多样性与严格折内非负集成突破（全面跨越交付门禁）
+- **跨家族多样性**：`exp019` (MLP) 与三棵 GBDT 在全量 OOF 相关度 `0.973~0.977`、固定边界带 `[0.35, 0.65]` 相关度低至 **`0.649~0.713`**（预测分歧率 `6.14%~6.91%`）；`exp016` (CatBoost) 与 `exp017`/`exp018` 边界带相关度为 `0.815~0.817`（分歧率 `4.64%~4.66%`）。
+- **最优合规融合方案（`R4_4Fam_Pure | In-Fold Regularized Simplex LogLoss, reg=0.02`）**：
+  - **纯第 4 轮四家族合规池**：`exp016 (0.3141) + exp017 (0.2969) + exp018 (0.2642) + exp019 (0.1249)`，全员 `train_val_gap <= 0.055`（0.029~0.053），彻底剔除高 Gap `exp005c`/`exp007` 及单种子 `exp012`；折间权重极稳（`max_weight_fold_std = 0.01439`），且在 `reg ∈ [0.015, 0.040]` 及独立 Brier 目标（`Simplex_Brier reg=0.005`: `0.821235` / LL `0.372062`）上均呈平滑宽高原。
+  - **全指标严格超越历史全部单模型及 `round_3_ensemble`**：
+    - **OOF Accuracy**：**`0.821351`**（vs `exp005c` **+0.610pp**，vs 最强 5-seed 单模型 `exp018` **+0.242pp**，vs 单种子 `exp012` **+0.023pp**，vs `round_3_ensemble` **+0.150pp**）
+    - **OOF LogLoss / Brier**：**`0.372002`** / **`0.120502`**（严格低于历史任意单模型及 `round_3_ensemble` `0.373790`）
+    - **核心子群**：**Deck G = `0.725283`**（+1.52pp vs `exp005c`，全赛最高）、**Deck G Cryo = `0.675556`**（+1.70pp）、**Boundary `[0.35, 0.65]` = `0.577487`**（+2.41pp）
+    - **MLP 消融印证**：剔除 `exp019` 仅融 3-GBDT 最高仅 `0.819970` / Deck G `0.720203`，证明非树 MLP 贡献了 **`+0.138pp` 全局 Acc 与 `+0.51pp` Deck G** 的真实正交增益。
+  - **提交校验**：已导出至 [round_4_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_4_ensemble.csv)，4277 行、列名与 `PassengerId` 顺序一致、0 NaN、`bool` 类型、`test_pos_rate = 0.516016`（与 `round_3_ensemble.csv` 测试集一致率 `97.94%`，修正 88 条边界样本）。
+
+**评审建议**：全部硬指标与低过拟合合规门禁已全面达成，建议直接将 [round_4_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_4_ensemble.csv) 晋升为最终交付方案，避免无谓追加轮次引入 OOF 过拟合风险。

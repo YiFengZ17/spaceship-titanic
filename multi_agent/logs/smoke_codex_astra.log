@@ -1,0 +1,176 @@
+=== ROLE: smoke_codex_astra | CLI: codex | MODEL: gpt-6.3-astra (effort=high) ===
+
+OpenAI Codex v0.177.4
+--------
+workdir: /home/yifeng/projects/spaceship-titanic
+model: gpt-6.3-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a2b7a5-df15-7880-9307-ca0f23abb53c
+--------
+user
+Run `python -c "import os; print('CODEX_PY_OMP=' + str(os.environ.get('OMP_NUM_THREADS')))"` and then reply with its stdout and CODEX_ORCH_OK.
+warning: Codex is ignoring 3 unrecognized configuration settings. Check for typos or deprecated settings.
+  user (/home/yifeng/.codex/config.toml): `base_url` is ignored.
+  user (/home/yifeng/.codex/config.toml): `experimental_bearer_token` is ignored.
+  user (/home/yifeng/.codex/config.toml): `wire_api` is ignored.
+warning: Codex is ignoring 3 unrecognized configuration settings. Check for typos or deprecated settings.
+  user (/home/yifeng/.codex/config.toml): `base_url` is ignored.
+  user (/home/yifeng/.codex/config.toml): `experimental_bearer_token` is ignored.
+  user (/home/yifeng/.codex/config.toml): `wire_api` is ignored.
+codex
+我会按原样运行命令并返回标准输出。
+exec
+/bin/bash -lc "python -c \"import os; print('CODEX_PY_OMP=' + str(os.environ.get('OMP_NUM_THREADS')))\"" in /home/yifeng/projects/spaceship-titanic
+exec
+/bin/bash -c 'command -v python; head -80 multi_agent/bin/python; ps -o pid,ppid,etime,stat,comm -u "$(id -u)" | tail -25' in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+/home/yifeng/projects/spaceship-titanic/multi_agent/bin/python
+#!/usr/bin/env python3
+"""
+Cross-CLI CPU Guard Python Wrapper (护航 Codex CLI 与 AGY CLI)
+- 拦截脚本中危险的 n_jobs=-1 / thread_count=-1 / nthread=-1
+- 实时监测系统负载与并发训练进程数，超载时平滑退避等待而非锁死
+- 强制注入 4 线程 OpenMP/BLAS/LightGBM 上限并以 nice -n 5 启动真实 conda python
+"""
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+REAL_PYTHON = "/home/yifeng/miniconda3/envs/kaggle/bin/python"
+MAX_THREADS = "4"
+MAX_CONCURRENT = 4
+UNBOUNDED_RE = re.compile(
+    r"""(?:\b(?:n_jobs|thread_count|nthread|num_threads)\s*=\s*-1\b|["'](?:n_jobs|thread_count|nthread|num_threads)["']\s*:\s*-1\b)"""
+)
+
+def count_active_train_procs() -> int:
+    cnt = 0
+    proc_root = Path("/proc")
+    if not proc_root.exists():
+        return 0
+    my_pid = str(os.getpid())
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit() or entry.name == my_pid:
+            continue
+        try:
+            cmd = (entry / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="ignore")
+        except OSError:
+            continue
+        if "spaceship-titanic" in cmd and "miniconda3/envs/kaggle/bin/python" in cmd and "orchestrator.py" not in cmd:
+            cnt += 1
+    return cnt
+
+def main() -> None:
+    args = sys.argv[1:]
+    # 1. 静态拦截目标 .py 文件中的 -1 无限制线程参数
+    for arg in args:
+        if arg.endswith(".py") and Path(arg).is_file():
+            try:
+                content = Path(arg).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if UNBOUNDED_RE.search(content):
+                sys.stderr.write(
+                    f"[CPU Guard Wrapper] 拒绝运行 {arg}：检测到无限制线程配置 (-1)。"
+                    f"请改为 n_jobs=4 / thread_count=4 / nthread=4 后重试！\n"
+                )
+                sys.exit(2)
+
+    # 2. 平滑负载退避（最多等待 20s）
+    nproc = os.cpu_count() or 8
+    for _ in range(10):
+        try:
+            load1 = os.getloadavg()[0]
+        except OSError:
+            load1 = 0.0
+        active = count_active_train_procs()
+        if active < MAX_CONCURRENT and load1 <= nproc * 0.90:
+            break
+        time.sleep(2.0)
+
+    # 3. 强制注入线程上限并降低调度优先级
+    for var in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "LIGHTGBM_NUM_THREADS",
+    ):
+        os.environ[var] = MAX_THREADS
+    try:
+        os.nice(5)
+    except OSError:
+        pass
+
+   5044     401    01:26:06 Ss   dbus-daemon
+   5289    3998    01:24:54 Sl+  MainThread
+   5506    5289    01:24:54 Ss+  bash
+   5712    5289    01:24:51 Ss   bash
+   5863    4330    01:24:51 Sl+  MainThread
+   7144    4330    01:22:29 Sl+  MainThread
+  30539   30537       21:15 Ss+  bash
+  30542   30539       21:15 S+   bash
+  30543   30542       21:15 S+   python
+  35681    4330       06:43 Sl+  MainThread
+  35916    5712       05:27 Sl+  codex
+  35995   35916       05:26 Ssl  codex
+  36100   35916       05:25 Ssl  codex
+  37650   30543       01:26 Sl+  agy
+  37883   37880       00:31 Ss+  bash
+  37888   37883       00:31 S+   bash
+  37966   37888       00:30 S+   python
+  37967   37966       00:30 Sl+  codex
+  38144   36100       00:21 S    sh
+  38150   37967       00:21 Sl   codex-code-mode
+  38170   37967       00:21 Rs   python3
+  38250   38144       00:17 S    curl
+  38313   37967       00:00 Ss   bash
+  38315   38313       00:00 R    ps
+  38316   38313       00:00 S    tail
+
+exec
+/bin/bash -c 'ls -l multi_agent/bin; command -v python3; ps -p 38170 -o etime,stat,%cpu,args | cut -c1-400; tail -10 multi_agent/bin/python; readlink /proc/38170/exe' in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+total 8
+-rwxr-xr-x 1 yifeng yifeng 2750 Dec 27 21:17 python
+lrwxrwxrwx 1 yifeng yifeng   62 Dec 27 21:17 python3 -> /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python
+/home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3
+    ELAPSED STAT %CPU COMMAND
+      00:32 Rs    100 /usr/bin/env python3 /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3 /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3 /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3 /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3 /home/yifeng/projects/spaceship-titanic/multi_agent/bin/python3 /home/yifeng/projects/spaceship-titan
+        os.environ[var] = MAX_THREADS
+    try:
+        os.nice(5)
+    except OSError:
+        pass
+
+    os.execv(REAL_PYTHON, [REAL_PYTHON, *args])
+
+if __name__ == "__main__":
+    main()
+/usr/bin/env
+
+ exited 143 in 35517ms:
+exec
+/bin/bash -c 'kill 38170 2>/dev/null || true
+wrapper=$(command -v python)
+hash -p "$wrapper" python
+export PATH="/usr/bin:$PATH"
+hash -p "$wrapper" python
+python -c "import os; print('"'CODEX_PY_OMP=' + str(os.environ.get('OMP_NUM_THREADS')))\"" in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+CODEX_PY_OMP=4
+
+codex
+CODEX_PY_OMP=4
+CODEX_ORCH_OK
+tokens used
+6,980
+CODEX_PY_OMP=4
+CODEX_ORCH_OK

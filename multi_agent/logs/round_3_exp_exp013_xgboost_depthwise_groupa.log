@@ -1,0 +1,1391 @@
+=== ROLE: round3_exp_exp013_xgboost_depthwise_groupa | CLI: codex | MODEL: gpt-6.3-astra (effort=high) ===
+
+2026-12-27T13:26:49.901173Z ERROR codex_skills_extension::host_service: failed to install system skills: io error while remove existing system skills dir: Directory not empty (os error 39)
+OpenAI Codex v0.177.4
+--------
+workdir: /home/yifeng/projects/spaceship-titanic
+model: gpt-6.3-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a2b7ae-b565-7a23-a139-9bf192aeb0e2
+--------
+user
+你是 Spaceship Titanic 多 Agent 竞赛团队的【实验 Agent #2 (Codex / gpt-6.3-astra)】。
+当前任务：独立实现并运行第 3 轮指派给你的实验提案 `exp013_xgboost_depthwise_groupa`。
+（如遇调试、特征探索或独立验证需要，你有权自主召集 subagent 协助，但请控制并发与线程预算。）
+
+请先阅读：
+1. `multi_agent/state/round_3_proposals.json`（只执行其中 `exp_id == "exp013_xgboost_depthwise_groupa"` 的提案！）
+2. `multi_agent/lessons.json`
+3. `src/cv_framework.py` 和 `src/features.py`
+
+严格工程铁律：
+1. **文件隔离**：只创建/编辑你自己的脚本 `src/exp013_xgboost_depthwise_groupa.py`，以及输出结果文件 `outputs/exp013_xgboost_depthwise_groupa_oof.npy`、`outputs/exp013_xgboost_depthwise_groupa_test.npy`、`multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json`。**严禁修改 `src/cv_framework.py`、`src/features.py`、`experiments.md`、`multi_agent/lessons.json` 或其他实验脚本！**
+2. **防 CPU 阻塞**：所有并行线程参数必须显式设置为 `<= 4`（LightGBM: `n_jobs=4`；CatBoost: `thread_count=4`；XGBoost: `n_jobs=4`；PyTorch/Sklearn: `n_jobs=4`），`multi_agent/bin/python` 包装器会拦截任何 `-1` 参数。
+3. **严格零泄漏 CV**：必须复用 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` 按 `get_groups(train_df)` 分组切分；任何编码器/缩放器/目标统计量必须在折内 `X_tr` 上 fit 再 transform `X_va / X_te`；必须包含 `assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0`。
+4. **运行环境**：直接运行 `python src/exp013_xgboost_depthwise_groupa.py`（PATH 已优先指向受 CPU Guard 保护的 kaggle conda python），确保 exit code 0。
+5. **结构化汇报**：运行成功后，将结果写入 `multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json`，包含：
+   - `exp_id`, `round`, `script_path`, `model_family`, `status` ("success" | "failed")
+   - `oof_acc`, `oof_logloss`, `train_acc`, `train_val_gap`, `overfitting_gate_passed`, `fold_mean`, `fold_std`, `fold_scores`, `test_pos_rate`
+   - `num_features`, `notes`, `oof_path`, `test_path`
+
+完成后输出简短实验报告。
+
+6. **150 秒硬预算与及时落盘（强制）**：脚本总拟合次数严禁超过 45 次、Python 总运行时间控制在 150 秒内；禁止巨型 LOO/全网格搜索；一旦主模型跑完立刻落盘 `outputs/exp013_xgboost_depthwise_groupa_oof.npy`、`outputs/exp013_xgboost_depthwise_groupa_test.npy` 和结果 JSON，并显式写入 `overfitting_gate_passed = (train_val_gap <= 0.055)`！
+
+warning: Codex is ignoring 3 unrecognized configuration settings. Check for typos or deprecated settings.
+  user (/home/yifeng/.codex/config.toml): `base_url` is ignored.
+  user (/home/yifeng/.codex/config.toml): `experimental_bearer_token` is ignored.
+  user (/home/yifeng/.codex/config.toml): `wire_api` is ignored.
+warning: Codex is ignoring 3 unrecognized configuration settings. Check for typos or deprecated settings.
+  user (/home/yifeng/.codex/config.toml): `base_url` is ignored.
+  user (/home/yifeng/.codex/config.toml): `experimental_bearer_token` is ignored.
+  user (/home/yifeng/.codex/config.toml): `wire_api` is ignored.
+codex
+我会先核对 exp013 的提案、历史经验和共享代码，再按指定的分组五折验证运行实验，检查耗时、拟合次数和三份输出。
+exec
+/bin/bash -lc 'cat multi_agent/state/round_3_proposals.json
+cat multi_agent/lessons.json
+wc -l src/cv_framework.py src/features.py
+command -v python
+ls -l src/exp013_xgboost_depthwise_groupa.py outputs/exp013_xgboost_depthwise_groupa* multi_agent/state/round_3_exp013*; git status --short' in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+{
+  "round": 3,
+  "research_insights": [
+    "Round 2 复盘与核心突破回收（L007/L010）：Round 2 中 exp009 与 exp011 因无算力预算（分别排布 ~250 次 CatBoost 拟合与 ~160 次 CPU MLP 拟合）触碰 420s 超时且无阶段性 checkpoint 而丢失产物；但 exp009 超时前日志已实证重大零泄漏突破——在强正则对称树 CatBoost（depth=5, l2_leaf_reg=20, max_ctr_complexity=2）上仅加入 3 个严格 X-only 的 GroupA 特征（GroupNumChildren, GroupHasAdult, FineAgeStage），单模型 OOF Acc 即由 0.81629 跃升至 0.82009（+0.38pp，较 exp005c +0.48pp）、OOF LogLoss 降至 0.37440、train_val_gap 骤降至 0.04285（远低于 0.055 红线）、Earth/Deck G Acc 暴涨 +1.06pp 至 0.72138、最难子群 Deck G & CryoSleep=True（n=1350）暴涨 +1.78pp 至 0.67333。而 GroupB 留一法特征（OtherCryoRate, OtherTotalSpendLog, OtherHasSpend）因对超半数独行样本缺失或恒为 0，打包引入反而使 LogLoss 恶化至 0.37508~0.37621 并稀释 GroupA 收益，故 Round 3 全面禁止默认打包 GroupB，并将高信噪比 GroupA 3 特征推广至全部 4 个合规模型家族。",
+    "Earth/Deck G（占总错误 76.8% 核心区）与婴幼儿断崖机理实证：数据核查确认 train（8693 行）与 test（4277 行）的 Group 前缀零重叠（overlap=0）且 Age 全为整数（Age==0 婴儿 train 178 例、test 82 例）。在 Deck G（n=2559）中，GroupHasAdult=0（n=372）正类率达 0.6290，显著高于 GroupHasAdult=1（n=2187）的 0.4970（+13.2pp）；在消费恒为 0 的 Deck G & CryoSleep=True（n=1350）中，同组儿童数 GroupNumChildren 为 0/1~2/>=3 时正类率呈非单调断崖（0.6653 / 0.6846 / 0.5782，相差 -10.6pp）；此外 Age==0 婴儿（0.8090）与 5~12 岁学龄儿童（0.6059）存在 20pp 跃变。GroupA 3 特征直接以零噪声、全覆盖的 X-only 家庭人口结构补齐消费归零子群与边界带的判别盲区。",
+    "根治纯 min-LogLoss 回退与 XGBoost 同质化克隆（L008/L009）：Round 2 exp010 Stage 1 的 B2c_core_ctx_freq（消费结构占比/熵 + 同组上下文 + 折内频次）未调参前已达 OOF Acc 0.81663（+0.23pp vs B0）、Deck G 0.71512（+0.59pp）、0.35-0.65 边界带 0.56649（+1.26pp）且 gap=0.05254 合规，却因纯 min(oof_logloss) 选择器以 +0.00065 的微小 LogLoss 差被回退至 29 维 B0，叠加 Stage 2 选用 grow_policy='lossguide' 导致与 exp006 的 Pearson r 高达 0.99848（预测分歧仅 1.63%）。Round 3 强制 XGBoost 禁用 lossguide、锁定 grow_policy='depthwise'（max_depth=4~5）+ 强列采样（colsample_bytree=0.45~0.55, colsample_bynode=0.60~0.70）+ 低 one-hot 阈值（max_cat_to_onehot=4）+ GroupA + 非单调 5 品类消费占比/MaxSpendShare/SpendEntropy/折内频次，并以 L008 复合规则替代单一 min-LogLoss 回退，将 r_vs_exp006 压降至 <= 0.993 同时冲刺单模型 OOF Acc >= 0.8165~0.8180。",
+    "修复非树第 4 家族 MLP 隐蔽缺陷与相关度门禁（L011）：exp011 证实非树 MLP 具备极低过拟合（gap ~0.030）与真实光滑边界异构性（与 GBDT 全局 r ~0.973~0.976），且加入组上下文令 4-seed MLP OOF Acc 提升 +0.41pp 至 0.81088、Deck G 提升 +0.39pp 至 0.70457；但原脚本存在两项缺陷：(1) 硬编码全局 r < 0.96 门禁会误杀高精度 MLP 转选欠拟合弱线性模型 Spline-LogReg（OOF 0.79524）；(2) OtherTotalSpendLog 被误加入 heavy_tail_cols 重复执行二次 log1p。Round 3 彻底修复双重 log1p、为 MLP 补充 GroupA（含 FineAgeStage OneHot）、将多样性门禁修正为全局 r < 0.980 并额外监控边界带与 Deck G 子集 r < 0.95、仅将 Spline-LogReg 作为 2 秒快速日志对照而严禁替代高精度 MLP。",
+    "同步升级第 4 合规家族 LightGBM + GroupA 与全员 <=150s / <=45 fits 硬算力预算（L007/L010）：当前唯一合规 LightGBM（exp006，OOF 0.81456，Deck G 0.71082，gap 0.04889）因未含 GroupA 且过度堆叠正则（num_leaves=15, min_child_samples=50, path_smooth=10, min_split_gain=0.02）落后 CatBoost+GroupA 约 0.55pp。本轮并行增设极速 exp015_lgbm_reg_groupa（40 fits 仅约 25~45s），在保留 exp006 不覆盖的前提下，用 GroupA + 解耦适度强正则打造 OOF >= 0.8175、gap <= 0.053 的主力合规 LightGBM。全部 4 个并行提案严格遵守总拟合次数 <= 45 次（复用 Stage 0/1 的 seed=42 预测拼接最终多 seed 集成）、总运行时长 <= 150s、阶段性原子 checkpoint 落盘及线程数 <= 4，为最终彻底剔除超限 exp005c (gap=0.0680) 与 exp007 (gap=0.0585)、经严格折内非负融合冲刺纯合规 4 家族 OOF >= 0.8210+ 奠定决定性基础。"
+  ],
+  "proposals": [
+    {
+      "exp_id": "exp012_catboost_reg_groupa",
+      "script_path": "src/exp012_catboost_reg_groupa.py",
+      "model_family": "catboost",
+      "hypothesis": "Round 2 exp009 超时前已验证：在强正则对称树 CatBoost（depth=5, l2_leaf_reg=20, max_ctr_complexity=2）上仅追加 3 个严格 X-only、全样本覆盖的 GroupA 家庭人口结构特征（GroupNumChildren, GroupHasAdult, FineAgeStage），即可将单模型 OOF Acc 推升至 0.82009、train_val_gap 骤降至 0.04285（远低于 0.055 红线）、Earth/Deck G Acc 提升 +1.06pp 至 0.72138（Deck G Cryo +1.78pp 至 0.67333），而默认打包 GroupB 留一法特征或做巨型 LOO 循环只会稀释收益并引发超时。本实验直接锁定该已验证的 32 维高信噪比特征视图，围绕对称树核心生效正则项（depth=5、l2_leaf_reg in {18, 20, 22, 26}、max_ctr_complexity=2、rsm=0.75~0.80、random_strength=2.0~3.0）做极速精修与 5-seed 折内平均（总拟合 40 次 <= 45 次，耗时 ~80~110s），以阶段性 checkpoint 保障零超时落盘，打造完全合规且全面超越超限 exp007 (gap=0.05850) 的绝对主力单模型。",
+      "feature_plan": "严格只读调用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 与 get_feature_sets()['exp005c_plus_spend_ratio']（25 个基准特征，绝不修改共享 src/features.py）。仅在本脚本内构造 7 个精简正交特征组成锁定的 32 维特征视图（严禁打包引入 GroupB 留一法特征，严禁编写任何 LOO/LOO2 特征裁剪循环，遵守 L001/L007/L010）：(1) Round 1 已验证的 4 个纯行级特征：GroupNum（PassengerId 前缀转 int）、Deck_Side（Deck + '_' + Side）、HomePlanet_Destination（HomePlanet + '_' + Destination）、CabinRegion（floor(CabinNum / 150) 离散字符串，缺失为 '__MISSING__'）；(2) 经 Round 2 验证突破的 3 个严格 X-only GroupA 特征（先断言 assert len(set(tr_fe['Group']) & set(te_fe['Group'])) == 0，再分别在 train_fe 与 test_fe 各自内部独立按 Group 聚合，严禁拼接 train+test、零标签接触）：GroupNumChildren（同组内 Age <= 12 人数，float）、GroupHasAdult（同组是否存在 Age >= 18 成员，0/1 int）、FineAgeStage（6 段细分年龄类别字符串：Age==0 -> 'infant_0'，1..4 -> 'toddler_1_4'，5..12 -> 'child_5_12'，13..17 -> 'teen_13_17'，18..35 -> 'adult_18_35'，>35 -> 'senior_36p'，缺失 -> '__MISSING__'）。全部 10 个类别特征（6 个原始类别 + Deck_Side + HomePlanet_Destination + CabinRegion + FineAgeStage）缺失统一填 '__MISSING__' 转字符串后原生传入 CatBoost Pool(cat_features=...)，数值列保持原生 float 与 NaN。",
+      "model_config": "脚本顶部导入任何科学计算库前显式设置 os.environ['OMP_NUM_THREADS']='4'、'OPENBLAS_NUM_THREADS'='4'、'MKL_NUM_THREADS'='4'、'NUMEXPR_NUM_THREADS'='4'（L000）。严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组，每折断言 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。模型为 catboost.CatBoostClassifier(loss_function='Logloss', eval_metric='Logloss', iterations=2500, learning_rate=0.03, early_stopping_rounds=120, thread_count=4, allow_writing_files=False, verbose=False)；注意在默认对称树（SymmetricTree）下 min_data_in_leaf 不生效，核心依赖 depth、l2_leaf_reg、max_ctr_complexity、rsm、random_strength 与 bagging_temperature 精准控正则。严格执行 L007 硬算力预算（总拟合次数 = 40 次 <= 45 次，目标总耗时 75~110s <= 150s）与三阶段原子 checkpoint 落盘：(1) Stage 0（5 fits = seed 42 × 5 折）：直接复现已验证配置 R0（depth=5, l2_leaf_reg=20.0, max_ctr_complexity=2, random_strength=2.5, bagging_temperature=0.9, rsm=0.80, one_hot_max_size=12），校验 train_val_gap <= 0.055 后立即做首次 checkpoint 落盘（outputs/exp012_catboost_reg_groupa_{oof,test}.npy 与 result JSON）；(2) Stage 1（15 fits = 3 组精简正则 × seed 42 × 5 折）：仅扫描 R1（depth=5, l2_leaf_reg=18.0, rsm=0.80, random_strength=2.0, bagging_temperature=0.8, max_ctr_complexity=2, one_hot_max_size=12）、R2（depth=5, l2_leaf_reg=22.0, rsm=0.75, random_strength=2.5, bagging_temperature=0.9, max_ctr_complexity=2, one_hot_max_size=12）、R3（depth=5, l2_leaf_reg=26.0, rsm=0.75, random_strength=3.0, bagging_temperature=0.9, max_ctr_complexity=2, one_hot_max_size=12）；在 R0~R3 中先强制淘汰任何 train_val_gap > 0.055 的候选（L004），再按 L008 复合目标择优（综合主指标 OOF Acc 与 Deck G Acc，且要求 OOF LogLoss 不劣于合规最优 LogLoss +0.0015），若优胜者超越 R0 则立即原子覆盖更新 checkpoint；(3) Stage 2（20 fits = 4 个新增随机种子 [1024, 2025, 777, 9999] × 5 折）：复用胜出配置在 Stage 0/1 已算出的 seed=42 每折训练/验证/测试预测，与新增 4 种子构成完整 5-seed 折内平均（零重复计算、总拟合精确 40 次），二次校验 overfitting_gate_passed = (train_val_gap <= 0.055) 后覆盖最终产物。打印并写入完整强制 JSON 字段：exp_id, round, script_path, model_family, status, train_acc, oof_acc, oof_logloss, fold_mean, fold_std, fold_scores, train_val_gap, overfitting_gate_passed, deck_g_acc, deck_g_cryo_acc, boundary_035_065_acc, test_pos_rate, runtime_seconds, total_fits, ablation_summary，以及与 exp006（及 exp007 若存在）的全局 / boundary_035_065 / deck_g Pearson 相关度，并严格断言数组长度 8693/4277、1D 有限值且位于 [0, 1]。",
+      "expected_artifacts": [
+        "outputs/exp012_catboost_reg_groupa_oof.npy",
+        "outputs/exp012_catboost_reg_groupa_test.npy",
+        "multi_agent/state/round_3_exp012_catboost_reg_groupa_result.json"
+      ]
+    },
+    {
+      "exp_id": "exp013_xgboost_depthwise_groupa",
+      "script_path": "src/exp013_xgboost_depthwise_groupa.py",
+      "model_family": "xgboost",
+      "hypothesis": "Round 2 exp010 失败的根因是两项缺陷叠加（L008/L009）：(1) 单一 min(oof_logloss) 选择器抛弃了 OOF Acc 高达 0.81663 / Deck G 0.71512 的差异化消费与同组特征，静默退回 29 维 B0；(2) Stage 2 选用 grow_policy='lossguide' 与 max_cat_to_onehot=12，使其在直方图与类别分裂上几乎克隆 Leaf-wise LightGBM exp006（Pearson r=0.99848）。本实验彻底禁用 lossguide、全面强制平衡深度优先树 grow_policy='depthwise'（max_depth=4~5）叠加更强随机特征子采样（colsample_bytree=0.45~0.55, colsample_bynode=0.60~0.70）与低 one-hot 类别分裂（max_cat_to_onehot=4），显式锁定 GroupA + 跨列非单调消费结构（5 品类消费占比、MaxSpendShare、SpendEntropy）+ 折内频次编码，并采用面向主指标的复合特征选择规则（L008），预期在严格满足 train_val_gap <= 0.055 与 45 次拟合预算下，交付单模型 OOF Acc >= 0.8165（冲刺 >= 0.8180）、Deck G >= 0.7150 且与 exp006 相关度压至 r <= 0.993 的真正去同质化核心 GBDT 家族。",
+      "feature_plan": "严格只读调用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 与 get_feature_sets()['exp005c_plus_spend_ratio']（25 个基准特征，保留原始消费尺度、严禁做单调 log1p 替换，绝不修改共享 src/features.py）。先断言 assert len(set(tr_fe['Group']) & set(te_fe['Group'])) == 0，再严格在 train_fe 与 test_fe 各自内部独立计算 X-only GroupA 特征（禁止打包 GroupB 留一法特征，遵循 L010）。在本脚本内构造 3 个紧凑递增特征视图用于 Stage 1 受控对比（严禁 LOO 循环）：(A) V1_base_groupa（32 维）：25 基准 + 行级 GroupNum、Deck_Side（类别）、折内拟合的 CabinNumRelInDeck（每折仅用 X_tr 各 Deck 最大 CabinNum 归一化）+ 3 个 GroupA 特征（GroupNumChildren、GroupHasAdult、FineAgeStageNum：0 婴儿 / 1:1..4 / 2:5..12 / 3:13..17 / 4:18..35 / 5:>35，NaN 保留）；(B) V2_plus_spend_struct（39 维）：V1 + 7 个跨列非单调消费结构特征——RoomServiceRatio、FoodCourtRatio、ShoppingMallRatio、SpaRatio、VRDeckRatio（均为 col.fillna(0)/(TotalSpend+1e-5)，保留全部 5 项以便在 colsample_bytree=0.45~0.55 强列采样下每棵树仍能直接获取被采样品类的占比分裂）、MaxSpendShare（5 项占比最大值，零消费为 0.0，刻画消费集中度）与 SpendEntropy（5 项占比香农熵，零消费为 0.0）；(C) V3_plus_fold_freq（41 维）：V2 + 2 个严格每折 X_tr 内拟合的组合频次特征（DeckSideFreq、HomeDestFreq，使用行级拼接键在 X_tr 统计频次映射到 X_va/X_te，未见填 0.0）。所有类别列（6 个原始类别 + Deck_Side）在每折内调用 encode_categoricals_per_fold 严格按 X_tr 词表编码，严禁将高基数 HomePlanet_Destination 作为原始类别重复输入。",
+      "model_config": "脚本顶部导入科学计算库前强制设置 os.environ['OMP_NUM_THREADS']='4'、'OPENBLAS_NUM_THREADS'='4'、'MKL_NUM_THREADS'='4'、'NUMEXPR_NUM_THREADS'='4'（L000）。严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言零组交集。模型为 xgboost.XGBClassifier(objective='binary:logistic', eval_metric='logloss', tree_method='hist', grow_policy='depthwise', enable_categorical=True, max_cat_to_onehot=4, n_estimators=2500, learning_rate=0.025, early_stopping_rounds=100, n_jobs=4, nthread=4)——强制禁用 grow_policy='lossguide'（L009）。严格遵守 L007 与总拟合 <= 45 次预算（目标总耗时 50~85s <= 150s）与阶段性 checkpoint 落盘：(1) Stage 1 特征定型（15 fits = V1/V2/V3 × seed 42 × 5 折）：固定 depthwise 基座 D0（max_depth=5, colsample_bytree=0.50, colsample_bynode=0.65, subsample=0.80, min_child_weight=10, gamma=0.08, reg_alpha=0.4, reg_lambda=6.0）对比 V1/V2/V3。严格执行 L008 复合特征选择规则（禁止纯 min-LogLoss 自动退回 V1）：首先过滤 train_val_gap <= 0.055；在 V2/V3 与 V1 对比中，凡较 V1 带来 OOF Acc >= +0.0010 且 Deck G Acc 正向提升（或 OOF Acc >= +0.0015）且 delta_logloss <= +0.0015 的特征视图均优先保留，并在达标视图中优先选择 OOF Acc 与去相关性（低 r_vs_exp006）综合更优者；Stage 1 结束立即对胜出视图做首次原子 checkpoint 落盘；(2) Stage 2 Depthwise 超参精修（10 fits = 2 组新 depthwise 配置 × seed 42 × 5 折，连同 Stage 1 已算出的 D0 共 3 组对比）：对比 D0（max_depth=5, cs_tree=0.50, cs_node=0.65, sub=0.80, mcw=10, gamma=0.08, alpha=0.4, lambda=6.0）、D1_strong_col（max_depth=5, cs_tree=0.45, cs_node=0.60, sub=0.75, mcw=8, gamma=0.05, alpha=0.2, lambda=8.0）、D2_depth4（max_depth=4, cs_tree=0.55, cs_node=0.70, sub=0.85, mcw=8, gamma=0.05, alpha=0.3, lambda=5.0），强制过滤 train_val_gap <= 0.055 后按复合规则（兼顾 OOF Acc、LogLoss <= best_ll + 0.0010 及 r_vs_exp006 <= 0.993）选出最优配置并更新 checkpoint；(3) Stage 3 最终 5-seed 平均（20 fits = 4 个新增种子 [1024, 2025, 777, 9999] × 5 折，复用 Stage 1/2 中 seed=42 预测构成完整 5-seed 集成，总拟合精确 45 次），二次校验 train_val_gap <= 0.055（若超限自动回退至次优合规 depthwise 配置）并覆盖最终落盘。输出全部强制指标字段及与 exp006 的全局/边界带/Deck G Pearson 相关度。",
+      "expected_artifacts": [
+        "outputs/exp013_xgboost_depthwise_groupa_oof.npy",
+        "outputs/exp013_xgboost_depthwise_groupa_test.npy",
+        "multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json"
+      ]
+    },
+    {
+      "exp_id": "exp014_nontree_mlp_groupa",
+      "script_path": "src/exp014_nontree_mlp_groupa.py",
+      "model_family": "mlp",
+      "hypothesis": "树模型（LightGBM/CatBoost/XGBoost）共享轴对齐阶跃分裂归纳偏置，在 CabinNum 宏观钟形空间波与 0.35-0.65 多维消费权衡边界带上存在结构性同源误差；Round 2 exp011 虽因 160 次拟合超时未落盘，但已验证严格折内样条+分位高斯化预处理的非树 MLP 具备极低过拟合（gap ~0.030）、真实光滑决策面异构性（与 GBDT 全局 r ~0.973~0.976）以及显著组上下文增益（+0.41pp Acc / +0.39pp Deck G）。本实验直接修复 exp011 的全部三项缺陷（L007/L008/L011）：(1) 严格控制总 CPU MLP 拟合次数 <= 35 次（max_iter=150, n_iter_no_change=15）并实施阶段性 checkpoint，确保 <= 120s 稳定落盘；(2) 修复对已对数化列重复 log1p 的预处理缺陷，并首次向 MLP 注入经验证的 GroupA 3 特征（含 FineAgeStage OneHot）；(3) 将全局相关度门禁修正为 r < 0.980（并监控边界带与 Deck G 子集 r < 0.95），彻底禁止因过严相关度门槛淘汰高精度 MLP 退回弱线性模型。预期交付单模型 OOF Acc >= 0.8110（冲刺 >= 0.8130）、gap <= 0.040、与全部 GBDT 真异构的第 4 模型家族，专门压低多家族融合在边界带与 Deck G 上的方差。",
+      "feature_plan": "严格只读调用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 与 get_feature_sets()['exp005c_plus_spend_ratio']（25 个基准特征，绝不修改共享 src/features.py）。先断言 assert len(set(tr_fe['Group']) & set(te_fe['Group'])) == 0，再严格在 train_fe 与 test_fe 各自内部独立计算 X-only 特征（零跨集混合、零标签接触）。所有有状态预处理器 100% 严格在每折 X_tr 内 fit 再 transform X_va 与 X_te（零泄漏），并彻底修复 L011 重复 log1p 缺陷——仅对 8 个原始尺度非负消费列（RoomService, FoodCourt, ShoppingMall, Spa, VRDeck, TotalSpend, LuxurySpend, BasicSpend）做单次 np.log1p（保留 NaN 后折内中位数填补），绝不对任何衍生对数列或比例列二次 log1p：(1) 缺失指示列（MissingIndicator）：Age, CabinNum, 5 项原始消费列；(2) 重尾消费块（8 列）：单次 log1p -> 折内 SimpleImputer(median) -> QuantileTransformer(n_quantiles=300, output_distribution='normal', random_state=42) -> StandardScaler -> clip[-5, 5]；(3) 连续光滑空间与年龄块（3 列：CabinNum, GroupNum, Age）：折内 SimpleImputer(median) -> StandardScaler -> SplineTransformer(n_knots=6, degree=3, include_bias=False)，直接表达 Deck G/F 平滑钟形波；(4) 低偏结构与非单调消费块（经折内 SimpleImputer(median) -> StandardScaler -> clip[-5, 5]）：GroupSize, CabinSize, FamilySize, SameSurnameInGroup, GroupPos, IsAlone, HasSpend, LuxuryRatio, NumSpendCols, RoomServiceRatio, FoodCourtRatio, ShoppingMallRatio, SpaRatio, SpendEntropy, LogBasicMinusLuxury（仅一次 log1p(BasicSpend)-log1p(LuxurySpend)）+ GroupA 数值列（GroupNumChildren, GroupHasAdult）；(5) 类别块（折内 OneHotEncoder(handle_unknown='ignore', sparse_output=False)）：HomePlanet, CryoSleep, Destination, VIP, Deck, Side, Deck_Side, HomePlanet_Destination 以及新增 GroupA 类别列 FineAgeStage（6 段细分年龄 + '__MISSING__'）。Stage 1 仅做 2 组紧凑对比（无 LOO 循环）：M1_groupa_only（上述基础 + GroupA）vs M2_groupa_plus_min_ctx（M1 仅额外追加 2 个无冗余低噪 X-only 组特征：OtherHasSpend [0/1] 与 GroupCryoRate [缺失指示 + 折内中位数填补]，不引入含重复 log1p 风险的 OtherTotalSpendLog 与高 NaN 的 OtherCryoRate）。",
+      "model_config": "脚本最顶部导入 numpy/pandas/scipy/sklearn 之前必须强制设置 os.environ['OMP_NUM_THREADS']='4'、'OPENBLAS_NUM_THREADS'='4'、'MKL_NUM_THREADS'='4'、'NUMEXPR_NUM_THREADS'='4'（L000，禁止使用 torch、optuna 或 n_jobs=-1）。严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言零组交集。所有 MLPClassifier 均启用 early_stopping=True、validation_fraction=0.12（仅从 tr_idx 内切分早停集，100% 零接触 va_idx）、batch_size=64、learning_rate='adaptive'、learning_rate_init=1e-3、n_iter_no_change=15、max_iter=150、tol=1e-4。严格控制总 CPU MLP 拟合次数 = 35 次（<= 35 次且 <= 45 次，目标总耗时 65~110s <= 150s）与阶段性 checkpoint 落盘：(1) Stage 1 特征消融（10 次 MLP 拟合 = M1/M2 × seed 42 × 5 折，采用基座架构 A1: hidden_layer_sizes=(128, 64), activation='relu', alpha=0.60；额外跑 1 次快速 5 折固定 C=0.15 的 Spline-LogReg 仅作日志对照，约 2 秒且严禁替代 MLP）：按 L008 复合规则在 M1 与 M2 中择优（强制 train_val_gap <= 0.045，若 M2 带来 OOF Acc >= +0.0010 且 Deck G 正向提升则允许 delta_logloss <= +0.0020 并保留），立即对胜出特征的 Stage 1 MLP 做首次原子 checkpoint 落盘；(2) Stage 2 架构与正则对比（10 次 MLP 拟合 = 2 组新配置 × seed 42 × 5 折，连同 Stage 1 已算出的 A1 共 3 组对比）：对比 A1（(128, 64), relu, alpha=0.60）、A2（(96, 48), relu, alpha=0.35）、A3（(96, 48), tanh, alpha=0.35），强制校验 train_val_gap <= 0.055（优选 <= 0.040）与修复后的多样性门禁（全局 r_vs_exp006 < 0.980，并额外计算输出 boundary_035_065 与 deck_g 子集相关度监控 < 0.95，严禁因相关度退回 OOF < 0.80 的线性模型！），按复合主指标（OOF Acc 与 LogLoss 平衡）选出最优架构并更新 checkpoint；(3) Stage 3 4-Seed 最终平均（15 次 MLP 拟合 = 3 个新增随机种子 [1024, 2025, 777] × 5 折，复用 Stage 1/2 中 seed=42 预测构成完整 4-seed 集成，总 MLP 拟合精确 35 次；若 Stage 2 中最佳 ReLU 与最佳 Tanh 性能接近，也可直接用 2-seed ReLU + 2-seed Tanh 构成异构 4-model MLP 折内等权平均且仍维持精确 35 次总拟合），最终二次校验 train_val_gap <= 0.055 与全局 r_vs_exp006 < 0.980 后原子覆盖落盘。完整打印并记录全部强制字段及与 exp006 的全局/边界带/Deck G 相关度。",
+      "expected_artifacts": [
+        "outputs/exp014_nontree_mlp_groupa_oof.npy",
+        "outputs/exp014_nontree_mlp_groupa_test.npy",
+        "multi_agent/state/round_3_exp014_nontree_mlp_groupa_result.json"
+      ]
+    },
+    {
+      "exp_id": "exp015_lgbm_reg_groupa",
+      "script_path": "src/exp015_lgbm_reg_groupa.py",
+      "model_family": "lightgbm",
+      "hypothesis": "按照 lessons.json L010 与 Round 2 终审建议，已验证的 GroupA 3 特征（GroupNumChildren, GroupHasAdult, FineAgeStage）应全面推广至全部 4 个合规模型家族。目前唯一合规的 Leaf-wise LightGBM（exp006，OOF Acc=0.81456、Deck G=0.71082、gap=0.04889）不仅缺失 GroupA 信号，且在 Round 1 将多重极严正则（num_leaves=15, min_child_samples=50, path_smooth=10, min_split_gain=0.02）与特征变更捆绑导致欠拟合、OOF 较 exp005c 反降 -0.00069（L005），若直接与 ~0.820+ 的 CatBoost+GroupA 融合将因精度差距过大难以贡献有效权重。本实验在不修改 exp006 的前提下独立构建升级版合规 Leaf-wise LightGBM：先在 exp006 固定正则上控制变量验证 GroupA 净增益（并用 FineAgeStage 替换粗粒度 AgeStage 零冗余），再做紧凑的适度强正则解耦扫描（3 组叶数/路径平滑配置）与 5-seed 平均（总拟合 40 次 <= 45 次，LightGBM 单脚本仅需 ~25~45s），预期将合规 LightGBM 推升至 OOF Acc >= 0.8175（冲刺 >= 0.8190）、Deck G >= 0.7175 且严格满足 train_val_gap <= 0.055，显著放大最终纯合规 4 家族融合的天花板。",
+      "feature_plan": "严格只读调用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 与 get_feature_sets()['exp005c_plus_spend_ratio']（25 个基准特征，绝不修改共享 src/features.py）。保留 exp006 的 3 个核心空间/交互特征（GroupNum、折内每折 X_tr 统计 deck_max 归一化的 CabinNumRelInDeck、Deck_Side），并用已验证高信噪比的 GroupA 3 特征（先断言 assert len(set(tr_fe['Group']) & set(te_fe['Group'])) == 0 后分别在 train_fe 与 test_fe 各自内部独立计算，绝不拼接 train+test、不打包 GroupB）中的 FineAgeStage（6 段细分年龄类别）直接替代原粗粒度 AgeStage，叠加 GroupNumChildren 与 GroupHasAdult，构成极其精简正交的 31 维特征视图（25 基准 + GroupNum + CabinNumRelInDeck + Deck_Side + GroupNumChildren + GroupHasAdult + FineAgeStage，遵守 L001/L010）。所有类别列（6 个原始类别 + Deck_Side + FineAgeStage，共 8 个类别列）在每折内调用 encode_categoricals_per_fold 严格按 X_tr 词表构建 pandas CategoricalDtype（零泄漏）。",
+      "model_config": "脚本顶部导入科学计算库前强制设置 os.environ['OMP_NUM_THREADS']='4'、'OPENBLAS_NUM_THREADS'='4'、'MKL_NUM_THREADS'='4'、'NUMEXPR_NUM_THREADS'='4'（L000）。严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言零组交集。模型为 lightgbm.LGBMClassifier(objective='binary', metric='binary_logloss', n_estimators=2500, learning_rate=0.02, subsample=0.80, subsample_freq=1, n_jobs=4, num_threads=4, verbose=-1)，配合 eval_set=[(X_va, y_va)] 与 lgb.early_stopping(stopping_rounds=100, verbose=False)。严格执行 L007 硬算力预算（总拟合次数 = 40 次 <= 45 次，预计总耗时 25~45s << 150s）与三阶段原子 checkpoint 落盘：(1) Stage 0 控制变量基准（5 fits = seed 42 × 5 折）：在 exp006 原正则配置 L0（num_leaves=15, max_depth=5, min_child_samples=50, min_child_weight=5.0, min_split_gain=0.02, path_smooth=10.0, colsample_bytree=0.70, reg_alpha=1.0, reg_lambda=8.0）上评估 31 维 GroupA 特征视图（清晰归因 GroupA 较 exp006 的净增量），校验 train_val_gap <= 0.055 后立即做首次原子 checkpoint 落盘；(2) Stage 1 解耦正则精修（15 fits = 3 组 Leaf-wise 适度强正则 × seed 42 × 5 折）：对比 L1（num_leaves=19, max_depth=5, min_child_samples=35, min_child_weight=5.0, min_split_gain=0.01, path_smooth=8.0, colsample_bytree=0.70, reg_alpha=0.8, reg_lambda=6.0）、L2（num_leaves=23, max_depth=6, min_child_samples=40, min_child_weight=5.0, min_split_gain=0.01, path_smooth=10.0, colsample_bytree=0.65, reg_alpha=1.0, reg_lambda=8.0）、L3（num_leaves=15, max_depth=5, min_child_samples=35, min_child_weight=3.0, min_split_gain=0.005, path_smooth=6.0, colsample_bytree=0.75, reg_alpha=0.5, reg_lambda=6.0）；严格过滤 train_val_gap <= 0.055（L004）并按 L008 复合主指标择优（OOF Acc + Deck G Acc，且 OOF LogLoss 不劣于合规最优 +0.0015），若优胜配置超越 L0 则原子更新 checkpoint；(3) Stage 2 最终 5-seed 平均（20 fits = 4 个新增种子 [1024, 2025, 777, 9999] × 5 折，复用 Stage 0/1 中 seed=42 预测构成完整 5-seed 折内平均，总拟合精确 40 次），二次校验 overfitting_gate_passed = (train_val_gap <= 0.055)（若超限自动回退至次优合规配置）后覆盖最终落盘。输出全部强制指标字段及与 exp006 的全局/边界带/Deck G Pearson 相关度，并严格校验数组长度 8693/4277、值域 [0, 1] 且无 NaN/Inf。",
+      "expected_artifacts": [
+        "outputs/exp015_lgbm_reg_groupa_oof.npy",
+        "outputs/exp015_lgbm_reg_groupa_test.npy",
+        "multi_agent/state/round_3_exp015_lgbm_reg_groupa_result.json"
+      ]
+    }
+  ]
+}
+{
+  "project": "spaceship-titanic",
+  "schema_version": 1,
+  "lessons": [
+    {
+      "id": "L000",
+      "round": 0,
+      "source_agent": "infra/exp002-004",
+      "category": "cpu_blocking",
+      "problem": "多个并行实验进程同时设置 LightGBM n_jobs=-1，在 16 核 WSL2 上产生 48 个 OpenMP 自旋线程，引发 Thread Oversubscription，将 1 秒实验拖慢到 13 分钟以上。",
+      "root_cause": "未按并行度分配线程预算，OpenMP ACTIVE 自旋锁死。",
+      "actionable_rule": "所有树模型必须显式限制线程数 <= 4（n_jobs=4 / thread_count=4 / nthread=4），并由 .agents/hooks.json cpu-guard 强制门控。"
+    },
+    {
+      "id": "L001",
+      "round": 0,
+      "source_agent": "exp003b/exp004",
+      "category": "feature_engineering",
+      "problem": "96% 概率猜测填补 CryoSleep（exp003b）和一次堆砌 23 个冗余消费特征（exp004）均导致 CV 倒跌。",
+      "root_cause": "小样本（8693行）上噪声填补与高共线特征分散了树的分裂预算，引发过拟合。",
+      "actionable_rule": "缺失值逻辑填补仅保留 100% 确定性零冲突规则；新增特征必须精简、正交、每次受控消融。"
+    },
+    {
+      "id": "L002",
+      "round": 0,
+      "source_agent": "exp005c",
+      "category": "overfitting_cv_lb_gap",
+      "problem": "exp005c 默认 LightGBM (num_leaves=31, 零正则) Local CV 0.81525 但 Public LB 0.80383，且 Train-Val Acc 落差高达 +6.8%，Earth/Deck G 占总错误的 76.8%（53.1% 错误位于 0.35-0.65 边界带）。",
+      "root_cause": "默认树在小表上过度记忆 CabinNum 细粒度切分；单模型在噪声边界带方差过大。",
+      "actionable_rule": "必须引入强正则化、多模型家族多样性（LightGBM + CatBoost + XGBoost + 非树模型/线性/MLP），重点改善 Earth/Deck G 特征表征与边界带方差，严控 Train-Val 落差 <= 0.055。"
+    },
+    {
+      "id": "L003",
+      "round": 1,
+      "source_agent": "experiment_exp008",
+      "category": "model_tuning",
+      "problem": "exp008_xgboost_depthwise_logspend 采用多重强正则（max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0）并对 8 个金额列原位 log1p，结果出现明显欠拟合与严重同质化：OOF Acc 跌至 0.81192（较 exp005c 低 -0.00334，Fold 4/5 仅 0.80322），OOF LogLoss 恶化至 0.38140，且与 exp006（LGBM）的 OOF 概率 Pearson 相关高达 0.9974（Deck G 达 0.9969，预测分歧仅 2.06%），在四模型非负融合中权重几乎归零（0.0168）。",
+      "root_cause": "单调变换 log1p 保持数值排序不变，几乎不改变基于直方图的树模型分裂结构；同时叠加过严的多重正则约束过度压缩了 XGBoost 容量，且与 exp006 共享 28/29 相同特征，导致两者学出几乎一致的粗粒度边界。",
+      "actionable_rule": "禁止仅靠单调数值变换（如纯 log1p）期待跨 GBDT 家族产生融合多样性；XGBoost 调参须避免多项强正则过度叠加（第 2 轮适度放宽至 max_depth=5、min_child_weight=8~12、gamma=0.05~0.15 并构造差异化特征视角），同时必须引入真正的非树模型家族（如折内缩放/编码的 MLPClassifier 或 SplineTransformer + LogisticRegression，目标与 GBDT 相关性 < 0.96）。"
+    },
+    {
+      "id": "L004",
+      "round": 1,
+      "source_agent": "experiment_exp007",
+      "category": "overfitting",
+      "problem": "exp007_catboost_oblivious 虽取得本轮最强单模型成绩（OOF Acc 0.81698、OOF LogLoss 0.37368、0.35-0.65 边界带准确率 0.56440），但 train_acc=0.87547 导致 train_val_gap=0.05850，超出 L002 与第 1 轮门禁上限 <= 0.055（超限 +0.00350），且实验脚本未对超限做自动拦截或即时调参收敛。",
+      "root_cause": "8693 行小样本上，CatBoost 对称树在 depth=6、l2_leaf_reg=10.0 下叠加 9 个原生类别特征（含 Deck_Side、HomePlanet_Destination、CabinRegion 高阶在线 Ordered CTR 组合）仍存在一定训练集记忆，单靠对称树结构并不足以自动满足 <= 0.055 过拟合红线。",
+      "actionable_rule": "第 2 轮调优 CatBoost 必须显式收紧容量与叶节点正则（例如 depth=5、l2_leaf_reg=15~20、设置 min_data_in_leaf=30~50 或限制 max_ctr_complexity=2），在维持 OOF Acc >= 0.8170 与 LogLoss 优势的同时将 train_val_gap 严格压至 <= 0.055；所有实验脚本产出结果 JSON 时须自动校验并显式输出 overfitting_gate_passed = (train_val_gap <= 0.055)。"
+    },
+    {
+      "id": "L005",
+      "round": 1,
+      "source_agent": "research",
+      "category": "feature_engineering",
+      "problem": "第 1 轮新增的空间与个体交互特征（GroupNum、CabinNumRelInDeck、Deck_Side、AgeStage、CabinRegion）未能实质突破核心误差瓶颈：单模型 Earth/Deck G 准确率仅从 exp005c 的 0.71004 微升至 0.71043~0.71083（+0.00039~+0.00078），最难子群 Deck G & CryoSleep=True（n=1350，占总错误 28.7%）单模型仍停留在 0.651~0.659；同时 exp006 将 4 个新特征与极重正则（num_leaves=15, min_child_samples=50, path_smooth=10, min_split_gain=0.02）捆绑改动，导致 OOF Acc 反降 -0.00069、LogLoss 恶化 +0.00161、Fold Std 由 0.00653 升至 0.00770，无法清晰归因。",
+      "root_cause": "本轮新增特征仍停留在单行自身坐标或静态两两拼接，未向消费恒为 0 的 Deck G & CryoSleep=True 及零消费儿童群体提供同组同伴上下文信号；此外，研究提案未将特征增量消融与超参大幅收紧解耦，导致正则损失与特征收益相互掩盖。",
+      "actionable_rule": "第 2 轮针对 Earth/Deck G 须重点探索严格 X-only（零标签接触）的同组上下文与局部空间结构特征（如 GroupCryoRate、GroupMeanAge、GroupHasAdult、GroupHasSpender 等组内状态），且必须坚持控制变量消融：先在固定基座超参上验证新增特征对 Deck G 与全局 OOF LogLoss 的净收益，再做正则与超参微调。"
+    },
+    {
+      "id": "L006",
+      "round": 1,
+      "source_agent": "evaluator",
+      "category": "ensemble",
+      "problem": "集成评测暴露两项关键风险：(1) 无非负约束的 In-Fold LogReg Stacking (C=0.05) 虽将 OOF Acc 推高至 0.81963，但对与 exp006 高度共线（r=0.9974）的 exp008 赋予了负权重 -0.1925 并产生正向截距偏移 +0.0276，将 test_pos_rate 推高至 0.5205；(2) 仅融合本轮 3 个新模型（exp006+exp007+exp008）最高 OOF Acc 仅 0.81640，甚至低于单模型 exp007（0.81698），最终融合跃升至 0.81940 仍高度依赖第 0 轮高过拟合基线 exp005c（权重 35.7%，train_val_gap=0.0680，Public LB=0.80383）。",
+      "root_cause": "当候选基模型高度共线且强弱悬殊时，无约束线性/逻辑回归元学习器会通过正负权重对冲拟合 OOF 噪声、放大测试集方差；而本轮 3 个新模型中 exp006/exp008 同质偏弱，导致新模型集合缺乏与 exp007 互补的高精度成员，被迫依赖未正则化的 exp005c 提供多样性。",
+      "actionable_rule": "所有 Stacking/Blending 元学习器必须严格在折内拟合且强制非负约束（positive=True 或单纯形 w>=0, sum=1），直接淘汰出现负权重或导致 test_pos_rate 异常漂移的融合方案；第 2 轮须以“剔除高 Gap 历史模型 exp005c 后，仅靠全部合规（train_val_gap <= 0.055）多家族模型融合仍能稳定突破 0.819+”作为真多样性与低 CV-LB 落差的验收标准。"
+    },
+    {
+      "id": "L007",
+      "round": 2,
+      "source_agent": "experiment_exp009/exp011",
+      "category": "infra",
+      "problem": "第 2 轮 3 个并行实验 Worker 全部触发 420s 打印超时（DEADLINE_EXCEEDED）：exp009（运行 5m03s 在 Stage 1 LOO 中断）与 exp011（运行 4m55s 在 Stage 2 MLP alpha 扫描中断）被强杀且零 OOF/Test/JSON 落盘，exp010 亦在写盘后立即超时。尤为严重的是，exp009 超时前日志已证实 Stage 1 S1_plus_GroupA（强正则 CatBoost + 3 个 X-only 特征）取得单模型 OOF Acc=0.82009、LogLoss=0.37440、train_val_gap=0.04285、Deck G=0.72138 (+1.06pp)、Deck G Cryo=0.67333 (+1.78pp) 的重大突破，却因未做阶段性落盘并继续跑冗余 LOO/LOO2 而彻底丢失。",
+      "root_cause": "规划与实验脚本未在 420s Worker 超时（扣除编码与校验后实际运行窗口仅约 250~300s）内做硬算力预算：exp009 串行排布了最多约 250 次 CatBoost 拟合（4 基础 + 6 LOO + 5 二次 LOO × 2 seeds + 5 正则扫描 × 3 seeds + 5 最终 seeds，均 × 5 折且单次最高 3500 树）；exp011 串行排布了约 160 次 CPU MLPClassifier 拟合 + 45 次 LogisticRegression 拟合；且均缺乏阶段性 checkpoint，同时在 5 折外层 OOF 上执行 15+ 组贪心 LOO/LOO2 也增加了选择偏差风险。",
+      "actionable_rule": "第 3 轮起所有实验脚本必须遵守硬时长预算（目标总运行时间 <= 150s，为 420s 超时留足安全余量）：(1) 严控单脚本总拟合次数（CatBoost <= 45 次、CPU MLP <= 35 次、XGBoost/LGBM <= 60 次）；(2) 禁止在单脚本内编写全量 LOO/LOO2 循环或多阶段大网格，Stage 1 消融限 <= 3~4 组（1~2 seeds）、Stage 2 调参限 <= 2~3 组；(3) 每完成一个阶段即刻将当前最优合规 OOF/Test/JSON 覆盖落盘（checkpoint），确保超时绝不销毁已验证成果。"
+    },
+    {
+      "id": "L008",
+      "round": 2,
+      "source_agent": "experiment_exp010/exp011",
+      "category": "feature_engineering",
+      "problem": "exp010 与 exp011 在 Stage 1 自动特征选择中均因机械执行“纯最低 OOF LogLoss 胜出”而丢弃了显著提升准确率的新特征：exp010 中 B2c_core_ctx_freq 将 OOF Acc 提升至 0.81663（vs B0 0.81433, +0.00230）、Deck G 升至 0.71512 (+0.59pp)、边界带升至 0.56649 (+1.26pp) 且 gap=0.05254 合规，却因 LogLoss 仅高 +0.00065（0.379174 vs 0.378525）被退回 29 维 B0_spatial_age；exp011 中 with_group_ctx 将 4-seed MLP OOF Acc 推高 +0.41pp（0.80674 -> 0.81088）、Deck G 提升 +0.39pp（0.70066 -> 0.70457），同样因 LogLoss 略高 +0.00166（0.39801 vs 0.39635）被自动淘汰。",
+      "root_cause": "Spaceship Titanic 竞赛主指标是 0.5 阈值准确率（Accuracy），而 LogLoss 对少量高置信度离群样本极其敏感；高信噪比同组上下文与消费结构特征可实质改善分类边界（尤其 Earth/Deck G），但可能伴随 0.0006~0.0017 的轻微未校准 LogLoss 波动。将单一 min(oof_logloss) 设为无条件自动回退门槛，会静默撤销实验的核心特征改进。",
+      "actionable_rule": "禁止将单一 min(oof_logloss) 作为自动化特征消融的唯一回退门槛。特征选择须采用面向主指标的复合规则（例如：在满足 train_val_gap <= 0.055 前提下，若新特征集带来 OOF Acc >= +0.0015 且 Deck G Acc 正向提升，允许 delta_logloss <= +0.0015 并保留该特征集，后续再通过正则与集成校准概率），且禁止自动静默退回丢弃全部新增特征的旧基座。"
+    },
+    {
+      "id": "L009",
+      "round": 2,
+      "source_agent": "experiment_exp010",
+      "category": "model_tuning",
+      "problem": "exp010_xgboost_diverse_groupctx 未实现去同质化与精度达标：最终单模型 OOF Acc 仅 0.81456（低于目标 >= 0.8155，Deck G 仅 0.70965 低于 exp005c），且与合规 LightGBM exp006 的 OOF 概率 Pearson 相关高达 0.99848（Deck G 达 0.99765，预测分歧仅 1.63%），甚至比第 1 轮 exp008（r=0.99740）更同质；即便在 Stage 1 加入消费占比/熵与同组特征（B2a/B2c），与 exp006 相关度也仅降至 0.9971，远未达到 < 0.990。",
+      "root_cause": "两项缺陷叠加：(1) Stage 1 回退到与 exp006 高度重合的 29 维特征后，Stage 2 允许 grow_policy='lossguide'（max_leaves=20, max_depth=6）胜出，其在直方图与原生类别分裂下几乎等价于 LightGBM 的 leaf-wise 生长，导致完全克隆 exp006；(2) 在 8693 行小表上，CryoSleep、消费金额与 CabinNum 决定了大部分易分样本的近确定性概率，仅追加少量消费占比无法把两个直方图 GBDT（XGBoost vs LGBM）的全局相关度压至 < 0.990。",
+      "actionable_rule": "第 3 轮重构 XGBoost 必须：(1) 禁用 grow_policy='lossguide'，强制使用 grow_policy='depthwise'（max_depth=4~5）以与 leaf-wise LightGBM 保持树结构差异；(2) 显式锁定 GroupA + 非单调消费结构 + 折内频次/独热编码特征视图，并收紧特征子采样（colsample_bytree=0.45~0.55、colsample_bynode=0.60~0.70）与差异化类别切分（max_cat_to_onehot=4 或 OHE）；(3) 设定符合数据规律的多样性预期（XGBoost vs LGBM 目标 r <= 0.993 且单模型 OOF Acc >= 0.8165，将 r < 0.98 的强异构多样性交由 CatBoost 对称树与非树 MLP 承担）。"
+    },
+    {
+      "id": "L010",
+      "round": 2,
+      "source_agent": "research",
+      "category": "feature_engineering",
+      "problem": "exp009 受控消融暴露 X-only 同组特征内部存在显著正负分化：仅加 GroupA 3 特征（GroupNumChildren, GroupHasAdult, FineAgeStage）即令强正则 CatBoost 从 OOF Acc 0.81629（LogLoss 0.37519, Gap 0.04995, Deck G 0.71082, Deck G Cryo 0.65556）跃升至 0.82009 (+0.38pp)、LogLoss 0.37440 (-0.00079)、Gap 骤降至 0.04285 (-0.00710)、Deck G 0.72138 (+1.06pp)、Deck G Cryo 0.67333 (+1.78pp)；而 GroupB 留一法特征（OtherCryoRate, OtherTotalSpendLog, OtherHasSpend）单独加入反而使 LogLoss 恶化至 0.37621 (+0.00102)、Gap 升至 0.05082，与 GroupA 打包合并（S3_plus_All6）后全部核心指标（Acc 0.81951、LogLoss 0.37508、Deck G 0.72020、Deck G Cryo 0.67111）均弱于纯 GroupA。",
+      "root_cause": "GroupA 刻画全样本低噪声人口与家庭结构（Age==0 婴儿 vs 5..12 儿童 20pp 断崖 + 同组儿童数/有无成人），覆盖所有乘客并直接减少过拟合；而 GroupB 留一法同伴特征对占比过半的独行乘客（GroupSize==1）恒为 NaN 或 0，且在双人组缺失场景下噪声偏高，打包引入会稀释 GroupA 增益并抬高 LogLoss。",
+      "actionable_rule": "第 3 轮将已验证高信噪比的 3 特征 GroupA（GroupNumChildren, GroupHasAdult, FineAgeStage）直接作为标准特征升级推广至全部 4 个合规模型家族（CatBoost、LightGBM、XGBoost、MLP），禁止默认将 GroupB 留一法特征与 GroupA 捆绑打包；若需尝试任意 GroupB 单项，必须在 GroupA 基座上单特征验证且仅在 Acc 与 LogLoss 同步改善时保留。"
+    },
+    {
+      "id": "L011",
+      "round": 2,
+      "source_agent": "experiment_exp011",
+      "category": "bug",
+      "problem": "exp011_nontree_mlp_spline 静态代码与日志复盘发现两项隐蔽缺陷：(1) Stage 3 合规选择器 _is_compliant 硬编码 oof_corr_vs_exp006 < 0.96 且 oof_corr_vs_exp007 < 0.96，而实测强非树 MLP-8seed（Acc 0.80789+、LogLoss 0.39352、Gap 0.03014）与 GBDT 相关度为 0.973~0.976，仅有严重欠拟合的 Spline-LogReg（Acc 0.79524、LogLoss 0.43678、r=0.929~0.935）低于 0.96——即使脚本未超时也会静默淘汰高精度 MLP 并错误落盘弱线性模型；(2) use_group_ctx=True 时，已做过 np.log1p 的 OtherTotalSpendLog 被误加入 heavy_tail_cols，在 _log1p_preserve_nan 中被重复执行了二次 log1p。",
+      "root_cause": "Spaceship Titanic 约 65%~70% 样本为易分高置信度样本，任何达到 OOF Acc >= 0.808 的高精度非树模型与强 GBDT 的全局概率 Pearson 相关度必然落在 0.965~0.980 区间（核心异构分歧集中在 0.35~0.65 边界带与 Deck G）；将全局 r < 0.96 设为硬门禁会把多样性筛选异化为偏爱欠拟合弱模型。同时预处理特征列表未隔离原始消费列与已对数化衍生列。",
+      "actionable_rule": "第 3 轮非树模型（MLP/Spline）重构必须：(1) 将与 GBDT 的全局相关度约束调整为合理区间（全局 r < 0.980，并额外监控 0.35~0.65 边界带或 Deck G 子集相关度 < 0.95），禁止因过严全局相关度门禁而用 OOF Acc < 0.80 的弱线性模型替代高精度 MLP；(2) 修复 OtherTotalSpendLog 重复 log1p 缺陷（仅对原始尺度非负消费列做 log1p），并向 MLP 补充已验证的 GroupA（含 FineAgeStage）特征。"
+    }
+  ]
+}
+  186 src/cv_framework.py
+  145 src/features.py
+  331 total
+/home/yifeng/projects/spaceship-titanic/multi_agent/bin/python
+ls: cannot access 'src/exp013_xgboost_depthwise_groupa.py': No such file or directory
+ls: cannot access 'outputs/exp013_xgboost_depthwise_groupa*': No such file or directory
+ls: cannot access 'multi_agent/state/round_3_exp013*': No such file or directory
+ M .gitignore
+ M experiments.md
+?? .agents/
+?? AGENTS.md
+?? multi_agent/
+?? src/cv_framework.py
+?? src/diagnose_exp005.py
+?? src/eda_report.py
+?? src/exp000_baseline.py
+?? src/exp001_sgkf_baseline.py
+?? src/exp002_struct_features.py
+?? src/exp003_logic_impute.py
+?? src/exp004_spend_features.py
+?? src/exp005_combined_fe.py
+?? src/exp006_lgbm_reg_spatial.py
+?? src/exp007_catboost_oblivious.py
+?? src/exp008_xgboost_depthwise_logspend.py
+?? src/exp009_catboost_reg_groupctx.py
+?? src/exp010_xgboost_diverse_groupctx.py
+?? src/exp011_nontree_mlp_spline.py
+?? src/features.py
+
+exec
+/bin/bash -lc "sed -n '/\"exp_id\": \"exp013_/,/"'^    }/p'"' multi_agent/state/round_3_proposals.json
+sed -n '1,/\"id\": \"L005\"/p' multi_agent/lessons.json
+cat src/cv_framework.py src/features.py" in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+      "exp_id": "exp013_xgboost_depthwise_groupa",
+      "script_path": "src/exp013_xgboost_depthwise_groupa.py",
+      "model_family": "xgboost",
+      "hypothesis": "Round 2 exp010 失败的根因是两项缺陷叠加（L008/L009）：(1) 单一 min(oof_logloss) 选择器抛弃了 OOF Acc 高达 0.81663 / Deck G 0.71512 的差异化消费与同组特征，静默退回 29 维 B0；(2) Stage 2 选用 grow_policy='lossguide' 与 max_cat_to_onehot=12，使其在直方图与类别分裂上几乎克隆 Leaf-wise LightGBM exp006（Pearson r=0.99848）。本实验彻底禁用 lossguide、全面强制平衡深度优先树 grow_policy='depthwise'（max_depth=4~5）叠加更强随机特征子采样（colsample_bytree=0.45~0.55, colsample_bynode=0.60~0.70）与低 one-hot 类别分裂（max_cat_to_onehot=4），显式锁定 GroupA + 跨列非单调消费结构（5 品类消费占比、MaxSpendShare、SpendEntropy）+ 折内频次编码，并采用面向主指标的复合特征选择规则（L008），预期在严格满足 train_val_gap <= 0.055 与 45 次拟合预算下，交付单模型 OOF Acc >= 0.8165（冲刺 >= 0.8180）、Deck G >= 0.7150 且与 exp006 相关度压至 r <= 0.993 的真正去同质化核心 GBDT 家族。",
+      "feature_plan": "严格只读调用 src/features.py 的 build_features(train_df, test_df, apply_logic_impute=True) 与 get_feature_sets()['exp005c_plus_spend_ratio']（25 个基准特征，保留原始消费尺度、严禁做单调 log1p 替换，绝不修改共享 src/features.py）。先断言 assert len(set(tr_fe['Group']) & set(te_fe['Group'])) == 0，再严格在 train_fe 与 test_fe 各自内部独立计算 X-only GroupA 特征（禁止打包 GroupB 留一法特征，遵循 L010）。在本脚本内构造 3 个紧凑递增特征视图用于 Stage 1 受控对比（严禁 LOO 循环）：(A) V1_base_groupa（32 维）：25 基准 + 行级 GroupNum、Deck_Side（类别）、折内拟合的 CabinNumRelInDeck（每折仅用 X_tr 各 Deck 最大 CabinNum 归一化）+ 3 个 GroupA 特征（GroupNumChildren、GroupHasAdult、FineAgeStageNum：0 婴儿 / 1:1..4 / 2:5..12 / 3:13..17 / 4:18..35 / 5:>35，NaN 保留）；(B) V2_plus_spend_struct（39 维）：V1 + 7 个跨列非单调消费结构特征——RoomServiceRatio、FoodCourtRatio、ShoppingMallRatio、SpaRatio、VRDeckRatio（均为 col.fillna(0)/(TotalSpend+1e-5)，保留全部 5 项以便在 colsample_bytree=0.45~0.55 强列采样下每棵树仍能直接获取被采样品类的占比分裂）、MaxSpendShare（5 项占比最大值，零消费为 0.0，刻画消费集中度）与 SpendEntropy（5 项占比香农熵，零消费为 0.0）；(C) V3_plus_fold_freq（41 维）：V2 + 2 个严格每折 X_tr 内拟合的组合频次特征（DeckSideFreq、HomeDestFreq，使用行级拼接键在 X_tr 统计频次映射到 X_va/X_te，未见填 0.0）。所有类别列（6 个原始类别 + Deck_Side）在每折内调用 encode_categoricals_per_fold 严格按 X_tr 词表编码，严禁将高基数 HomePlanet_Destination 作为原始类别重复输入。",
+      "model_config": "脚本顶部导入科学计算库前强制设置 os.environ['OMP_NUM_THREADS']='4'、'OPENBLAS_NUM_THREADS'='4'、'MKL_NUM_THREADS'='4'、'NUMEXPR_NUM_THREADS'='4'（L000）。严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 分组并每折断言零组交集。模型为 xgboost.XGBClassifier(objective='binary:logistic', eval_metric='logloss', tree_method='hist', grow_policy='depthwise', enable_categorical=True, max_cat_to_onehot=4, n_estimators=2500, learning_rate=0.025, early_stopping_rounds=100, n_jobs=4, nthread=4)——强制禁用 grow_policy='lossguide'（L009）。严格遵守 L007 与总拟合 <= 45 次预算（目标总耗时 50~85s <= 150s）与阶段性 checkpoint 落盘：(1) Stage 1 特征定型（15 fits = V1/V2/V3 × seed 42 × 5 折）：固定 depthwise 基座 D0（max_depth=5, colsample_bytree=0.50, colsample_bynode=0.65, subsample=0.80, min_child_weight=10, gamma=0.08, reg_alpha=0.4, reg_lambda=6.0）对比 V1/V2/V3。严格执行 L008 复合特征选择规则（禁止纯 min-LogLoss 自动退回 V1）：首先过滤 train_val_gap <= 0.055；在 V2/V3 与 V1 对比中，凡较 V1 带来 OOF Acc >= +0.0010 且 Deck G Acc 正向提升（或 OOF Acc >= +0.0015）且 delta_logloss <= +0.0015 的特征视图均优先保留，并在达标视图中优先选择 OOF Acc 与去相关性（低 r_vs_exp006）综合更优者；Stage 1 结束立即对胜出视图做首次原子 checkpoint 落盘；(2) Stage 2 Depthwise 超参精修（10 fits = 2 组新 depthwise 配置 × seed 42 × 5 折，连同 Stage 1 已算出的 D0 共 3 组对比）：对比 D0（max_depth=5, cs_tree=0.50, cs_node=0.65, sub=0.80, mcw=10, gamma=0.08, alpha=0.4, lambda=6.0）、D1_strong_col（max_depth=5, cs_tree=0.45, cs_node=0.60, sub=0.75, mcw=8, gamma=0.05, alpha=0.2, lambda=8.0）、D2_depth4（max_depth=4, cs_tree=0.55, cs_node=0.70, sub=0.85, mcw=8, gamma=0.05, alpha=0.3, lambda=5.0），强制过滤 train_val_gap <= 0.055 后按复合规则（兼顾 OOF Acc、LogLoss <= best_ll + 0.0010 及 r_vs_exp006 <= 0.993）选出最优配置并更新 checkpoint；(3) Stage 3 最终 5-seed 平均（20 fits = 4 个新增种子 [1024, 2025, 777, 9999] × 5 折，复用 Stage 1/2 中 seed=42 预测构成完整 5-seed 集成，总拟合精确 45 次），二次校验 train_val_gap <= 0.055（若超限自动回退至次优合规 depthwise 配置）并覆盖最终落盘。输出全部强制指标字段及与 exp006 的全局/边界带/Deck G Pearson 相关度。",
+      "expected_artifacts": [
+        "outputs/exp013_xgboost_depthwise_groupa_oof.npy",
+        "outputs/exp013_xgboost_depthwise_groupa_test.npy",
+        "multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json"
+      ]
+    },
+{
+  "project": "spaceship-titanic",
+  "schema_version": 1,
+  "lessons": [
+    {
+      "id": "L000",
+      "round": 0,
+      "source_agent": "infra/exp002-004",
+      "category": "cpu_blocking",
+      "problem": "多个并行实验进程同时设置 LightGBM n_jobs=-1，在 16 核 WSL2 上产生 48 个 OpenMP 自旋线程，引发 Thread Oversubscription，将 1 秒实验拖慢到 13 分钟以上。",
+      "root_cause": "未按并行度分配线程预算，OpenMP ACTIVE 自旋锁死。",
+      "actionable_rule": "所有树模型必须显式限制线程数 <= 4（n_jobs=4 / thread_count=4 / nthread=4），并由 .agents/hooks.json cpu-guard 强制门控。"
+    },
+    {
+      "id": "L001",
+      "round": 0,
+      "source_agent": "exp003b/exp004",
+      "category": "feature_engineering",
+      "problem": "96% 概率猜测填补 CryoSleep（exp003b）和一次堆砌 23 个冗余消费特征（exp004）均导致 CV 倒跌。",
+      "root_cause": "小样本（8693行）上噪声填补与高共线特征分散了树的分裂预算，引发过拟合。",
+      "actionable_rule": "缺失值逻辑填补仅保留 100% 确定性零冲突规则；新增特征必须精简、正交、每次受控消融。"
+    },
+    {
+      "id": "L002",
+      "round": 0,
+      "source_agent": "exp005c",
+      "category": "overfitting_cv_lb_gap",
+      "problem": "exp005c 默认 LightGBM (num_leaves=31, 零正则) Local CV 0.81525 但 Public LB 0.80383，且 Train-Val Acc 落差高达 +6.8%，Earth/Deck G 占总错误的 76.8%（53.1% 错误位于 0.35-0.65 边界带）。",
+      "root_cause": "默认树在小表上过度记忆 CabinNum 细粒度切分；单模型在噪声边界带方差过大。",
+      "actionable_rule": "必须引入强正则化、多模型家族多样性（LightGBM + CatBoost + XGBoost + 非树模型/线性/MLP），重点改善 Earth/Deck G 特征表征与边界带方差，严控 Train-Val 落差 <= 0.055。"
+    },
+    {
+      "id": "L003",
+      "round": 1,
+      "source_agent": "experiment_exp008",
+      "category": "model_tuning",
+      "problem": "exp008_xgboost_depthwise_logspend 采用多重强正则（max_depth=4, min_child_weight=18, gamma=0.25, reg_alpha=1.0, reg_lambda=10.0）并对 8 个金额列原位 log1p，结果出现明显欠拟合与严重同质化：OOF Acc 跌至 0.81192（较 exp005c 低 -0.00334，Fold 4/5 仅 0.80322），OOF LogLoss 恶化至 0.38140，且与 exp006（LGBM）的 OOF 概率 Pearson 相关高达 0.9974（Deck G 达 0.9969，预测分歧仅 2.06%），在四模型非负融合中权重几乎归零（0.0168）。",
+      "root_cause": "单调变换 log1p 保持数值排序不变，几乎不改变基于直方图的树模型分裂结构；同时叠加过严的多重正则约束过度压缩了 XGBoost 容量，且与 exp006 共享 28/29 相同特征，导致两者学出几乎一致的粗粒度边界。",
+      "actionable_rule": "禁止仅靠单调数值变换（如纯 log1p）期待跨 GBDT 家族产生融合多样性；XGBoost 调参须避免多项强正则过度叠加（第 2 轮适度放宽至 max_depth=5、min_child_weight=8~12、gamma=0.05~0.15 并构造差异化特征视角），同时必须引入真正的非树模型家族（如折内缩放/编码的 MLPClassifier 或 SplineTransformer + LogisticRegression，目标与 GBDT 相关性 < 0.96）。"
+    },
+    {
+      "id": "L004",
+      "round": 1,
+      "source_agent": "experiment_exp007",
+      "category": "overfitting",
+      "problem": "exp007_catboost_oblivious 虽取得本轮最强单模型成绩（OOF Acc 0.81698、OOF LogLoss 0.37368、0.35-0.65 边界带准确率 0.56440），但 train_acc=0.87547 导致 train_val_gap=0.05850，超出 L002 与第 1 轮门禁上限 <= 0.055（超限 +0.00350），且实验脚本未对超限做自动拦截或即时调参收敛。",
+      "root_cause": "8693 行小样本上，CatBoost 对称树在 depth=6、l2_leaf_reg=10.0 下叠加 9 个原生类别特征（含 Deck_Side、HomePlanet_Destination、CabinRegion 高阶在线 Ordered CTR 组合）仍存在一定训练集记忆，单靠对称树结构并不足以自动满足 <= 0.055 过拟合红线。",
+      "actionable_rule": "第 2 轮调优 CatBoost 必须显式收紧容量与叶节点正则（例如 depth=5、l2_leaf_reg=15~20、设置 min_data_in_leaf=30~50 或限制 max_ctr_complexity=2），在维持 OOF Acc >= 0.8170 与 LogLoss 优势的同时将 train_val_gap 严格压至 <= 0.055；所有实验脚本产出结果 JSON 时须自动校验并显式输出 overfitting_gate_passed = (train_val_gap <= 0.055)。"
+    },
+    {
+      "id": "L005",
+"""
+统一交叉验证与实验评估框架（Single Source of Truth）
+
+所有消融实验必须调用同一份 CV 切分与评估函数，确保对比绝对公平：
+- 切分策略：StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)，按 PassengerId 的 Group 分组
+- 类别编码：严格在每一折 train 内建词表，防止验证集泄漏
+- 模型输出：记录每折 Accuracy、整体 OOF Accuracy、Top 特征重要性，并落盘 OOF/Test 预测概率
+"""
+
+from pathlib import Path
+from typing import Any
+import numpy as np
+import pandas as pd
+import lightgbm as lgb
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import StratifiedGroupKFold
+
+SEED = 42
+N_SPLITS = 5
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+RAW_DIR = PROJECT_DIR / "data" / "raw"
+SUB_DIR = PROJECT_DIR / "submissions"
+OUT_DIR = PROJECT_DIR / "outputs"
+
+TARGET_COL = "Transported"
+
+BASE_NUM_COLS = [
+    "Age",
+    "RoomService",
+    "FoodCourt",
+    "ShoppingMall",
+    "Spa",
+    "VRDeck",
+]
+BASE_CAT_COLS = [
+    "HomePlanet",
+    "CryoSleep",
+    "Destination",
+    "VIP",
+]
+BASE_FEATURE_COLS = BASE_NUM_COLS + BASE_CAT_COLS
+
+
+def load_raw_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    train = pd.read_csv(RAW_DIR / "train.csv")
+    test = pd.read_csv(RAW_DIR / "test.csv")
+    sample_sub = pd.read_csv(RAW_DIR / "sample_submission.csv")
+    return train, test, sample_sub
+
+
+def get_groups(df: pd.DataFrame) -> np.ndarray:
+    return df["PassengerId"].str.split("_").str[0].to_numpy()
+
+
+def encode_categoricals_per_fold(
+    X_tr: pd.DataFrame,
+    X_va: pd.DataFrame,
+    X_te: pd.DataFrame,
+    cat_cols: list[str],
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    X_tr, X_va, X_te = X_tr.copy(), X_va.copy(), X_te.copy()
+    for col in cat_cols:
+        cats = pd.Index(X_tr[col].dropna().astype(str).unique())
+        dtype = pd.CategoricalDtype(categories=cats)
+        X_tr[col] = X_tr[col].astype("string").astype(dtype)
+        X_va[col] = X_va[col].astype("string").astype(dtype)
+        X_te[col] = X_te[col].astype("string").astype(dtype)
+    return X_tr, X_va, X_te
+
+
+def validate_and_save_submission(
+    test: pd.DataFrame,
+    sample_sub: pd.DataFrame,
+    test_probs: np.ndarray,
+    output_path: Path,
+    threshold: float = 0.5,
+) -> float:
+    sub = pd.DataFrame(
+        {
+            "PassengerId": test["PassengerId"],
+            "Transported": (test_probs >= threshold),
+        }
+    )
+    assert len(sub) == len(sample_sub), f"行数不匹配: {len(sub)} vs {len(sample_sub)}"
+    assert list(sub.columns) == list(sample_sub.columns), f"列名不匹配: {list(sub.columns)}"
+    assert (sub["PassengerId"].values == sample_sub["PassengerId"].values).all(), "PassengerId 顺序不一致"
+    assert sub.isna().sum().sum() == 0, "提交文件包含缺失值 NaN"
+    assert sub["Transported"].dtype == bool, f"目标列应为 bool，当前为 {sub['Transported'].dtype}"
+
+    pos_rate = float(sub["Transported"].mean())
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    sub.to_csv(output_path, index=False)
+    print(f"Sanity Check PASSED | 预测 True 比例: {pos_rate:.4f} | Saved: {output_path}")
+    return pos_rate
+
+
+def evaluate_lgb(
+    exp_id: str,
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    sample_sub: pd.DataFrame,
+    feature_cols: list[str],
+    cat_cols: list[str],
+    lgb_params: dict[str, Any] | None = None,
+    save_submission: bool = False,
+) -> dict[str, Any]:
+    X = train_df[feature_cols].copy()
+    y = train_df[TARGET_COL].astype(int).to_numpy()
+    groups = get_groups(train_df)
+    X_test = test_df[feature_cols].copy()
+
+    sgkf = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+
+    oof_probs = np.zeros(len(train_df), dtype=float)
+    test_probs = np.zeros(len(test_df), dtype=float)
+    fold_scores: list[float] = []
+    importances = np.zeros(len(feature_cols), dtype=float)
+
+    base_params: dict[str, Any] = {
+        "n_estimators": 1000,
+        "learning_rate": 0.03,
+        "n_jobs": 4,  # 避免多实验并行时 OpenMP 线程过载自旋锁死 (oversubscription)
+        "verbose": -1,
+    }
+    if lgb_params:
+        base_params.update(lgb_params)
+
+    print(f"=== Running {exp_id} | features={len(feature_cols)} (cat={len(cat_cols)}) ===")
+    for fold, (tr_idx, va_idx) in enumerate(sgkf.split(X, y, groups), start=1):
+        # 严格校验：确保 train 与 val 之间无 Group 泄漏
+        assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0, "Group leakage detected!"
+
+        X_tr, y_tr = X.iloc[tr_idx], y[tr_idx]
+        X_va, y_va = X.iloc[va_idx], y[va_idx]
+        X_tr, X_va, X_te = encode_categoricals_per_fold(X_tr, X_va, X_test, cat_cols)
+
+        params = dict(base_params, random_state=SEED + fold)
+        model = lgb.LGBMClassifier(**params)
+        model.fit(
+            X_tr,
+            y_tr,
+            eval_X=X_va,
+            eval_y=y_va,
+            callbacks=[lgb.early_stopping(stopping_rounds=50, verbose=False)],
+        )
+
+        va_prob = model.predict_proba(X_va)[:, 1]
+        oof_probs[va_idx] = va_prob
+        fold_acc = float(accuracy_score(y_va, va_prob >= 0.5))
+        fold_scores.append(fold_acc)
+        importances += model.booster_.feature_importance(importance_type="gain") / N_SPLITS
+        print(f"Fold {fold} | best_iter={model.best_iteration_:4d} | val_acc={fold_acc:.5f}")
+
+        test_probs += model.predict_proba(X_te)[:, 1] / N_SPLITS
+
+    oof_acc = float(accuracy_score(y, oof_probs >= 0.5))
+    mean_acc = float(np.mean(fold_scores))
+    std_acc = float(np.std(fold_scores))
+    print("-" * 56)
+    print(f"[{exp_id}] OOF Accuracy : {oof_acc:.5f}")
+    print(f"[{exp_id}] Fold Mean±Std: {mean_acc:.5f} ± {std_acc:.5f}")
+    print(f"[{exp_id}] Test True%   : {(test_probs >= 0.5).mean():.4f}")
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(OUT_DIR / f"{exp_id}_oof.npy", oof_probs)
+    np.save(OUT_DIR / f"{exp_id}_test.npy", test_probs)
+
+    imp_df = pd.DataFrame({"feature": feature_cols, "gain": importances}).sort_values(
+        "gain", ascending=False
+    )
+    print("\nTop 10 Features (by gain):")
+    print(imp_df.head(10).to_string(index=False))
+
+    if save_submission:
+        validate_and_save_submission(test_df, sample_sub, test_probs, SUB_DIR / f"{exp_id}.csv")
+
+    return {
+        "exp_id": exp_id,
+        "oof_acc": oof_acc,
+        "fold_mean": mean_acc,
+        "fold_std": std_acc,
+        "fold_scores": fold_scores,
+        "test_pos_rate": float((test_probs >= 0.5).mean()),
+        "top_features": imp_df.head(10).to_dict(orient="records"),
+    }
+"""
+可复用特征工程与确定性清洗模块（Stage 3/4 共享）
+
+设计原则：
+1. 只使用输入特征 X，绝不接触目标列 Transported（零标签泄漏）
+2. 确定性缺失值填补仅使用 100% 零冲突物理/业务硬规则，并在运行时做断言校验
+3. 模块化分层开关，方便后续 LightGBM / CatBoost / XGBoost / NN 共享同一套特征视图
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from cv_framework import BASE_CAT_COLS, BASE_FEATURE_COLS, TARGET_COL
+
+SPEND_COLS = ["RoomService", "FoodCourt", "ShoppingMall", "Spa", "VRDeck"]
+LUXURY_COLS = ["RoomService", "Spa", "VRDeck"]
+BASIC_COLS = ["FoodCourt", "ShoppingMall"]
+DECK_TO_HOMEPLANET = {
+    "A": "Europa",
+    "B": "Europa",
+    "C": "Europa",
+    "T": "Europa",
+    "G": "Earth",
+}
+
+STRUCT_CAT_COLS = ["Deck", "Side"]
+STRUCT_NUM_COLS = [
+    "CabinNum",
+    "CabinSize",
+    "GroupSize",
+    "GroupPos",
+    "IsAlone",
+    "FamilySize",
+    "SameSurnameInGroup",
+]
+MIN_SPEND_COLS = ["TotalSpend", "HasSpend", "LuxurySpend", "BasicSpend"]
+RATIO_SPEND_COLS = ["LuxuryRatio", "NumSpendCols"]
+
+
+def build_features(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    apply_logic_impute: bool = True,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """构建结构化字段 + 100% 确定性逻辑填补 + 精简消费特征（全量返回，按需选列）。"""
+    n_train = len(train_df)
+    full = pd.concat(
+        [train_df.drop(columns=[TARGET_COL]), test_df],
+        ignore_index=True,
+    )
+
+    # -------------------------------------------------
+    # 1. 结构化字段拆解 (PassengerId / Cabin / Name)
+    # -------------------------------------------------
+    full["Group"] = full["PassengerId"].str.split("_").str[0]
+    full["GroupPos"] = full["PassengerId"].str.split("_").str[1].astype(int)
+    group_counts = full["Group"].value_counts()
+    full["GroupSize"] = full["Group"].map(group_counts).astype(float)
+    full["IsAlone"] = (full["GroupSize"] == 1).astype(int)
+
+    cabin_parts = full["Cabin"].str.split("/", expand=True)
+    full["Deck"] = cabin_parts[0]
+    full["CabinNum"] = pd.to_numeric(cabin_parts[1], errors="coerce")
+    full["Side"] = cabin_parts[2]
+    cabin_counts = full["Cabin"].value_counts()
+    full["CabinSize"] = full["Cabin"].map(cabin_counts).astype(float)
+
+    full["Surname"] = full["Name"].str.split().str[-1]
+    surname_counts = full["Surname"].value_counts()
+    full["FamilySize"] = full["Surname"].map(surname_counts).astype(float)
+
+    gs_key = full["Group"] + "_" + full["Surname"].fillna("__MISSING__")
+    gs_counts = gs_key.value_counts()
+    full["SameSurnameInGroup"] = np.where(
+        full["Surname"].notna(), gs_key.map(gs_counts), np.nan
+    )
+
+    # -------------------------------------------------
+    # 2. 100% 确定性物理/同组逻辑填补 (仅用 X，零冲突)
+    # -------------------------------------------------
+    if apply_logic_impute:
+        # 2a. 同 Group -> HomePlanet & Side (100% 一致)
+        for col in ("HomePlanet", "Side"):
+            valid = full.dropna(subset=[col])
+            assert (valid.groupby("Group")[col].nunique() <= 1).all(), f"Conflict in Group->{col}"
+            g_map = valid.groupby("Group")[col].first()
+            full[col] = full[col].fillna(full["Group"].map(g_map))
+
+        # 2b. Deck -> HomePlanet (A/B/C/T -> Europa, G -> Earth)
+        full["HomePlanet"] = full["HomePlanet"].fillna(full["Deck"].map(DECK_TO_HOMEPLANET))
+
+        # 2c. 同 Surname -> HomePlanet (100% 一致)
+        valid_s = full.dropna(subset=["Surname", "HomePlanet"])
+        assert (valid_s.groupby("Surname")["HomePlanet"].nunique() <= 1).all(), "Conflict in Surname->HomePlanet"
+        s_map = valid_s.groupby("Surname")["HomePlanet"].first()
+        full["HomePlanet"] = full["HomePlanet"].fillna(full["Surname"].map(s_map))
+
+        # 2d. CryoSleep == True -> 5 项消费全为 0
+        cryo_mask = full["CryoSleep"] == True
+        for col in SPEND_COLS:
+            full.loc[cryo_mask & full[col].isna(), col] = 0.0
+
+        # 2e. Age <= 12 -> 5 项消费全为 0，且 VIP = False
+        kid_mask = full["Age"] <= 12
+        for col in SPEND_COLS:
+            full.loc[kid_mask & full[col].isna(), col] = 0.0
+        full.loc[kid_mask & full["VIP"].isna(), "VIP"] = False
+
+        # 2f. 任意已知消费 > 0 -> CryoSleep = False
+        known_spend_sum = full[SPEND_COLS].fillna(0.0).sum(axis=1)
+        full.loc[(known_spend_sum > 0) & full["CryoSleep"].isna(), "CryoSleep"] = False
+
+        # 2g. HomePlanet == Earth -> VIP = False
+        full.loc[(full["HomePlanet"] == "Earth") & full["VIP"].isna(), "VIP"] = False
+
+    # -------------------------------------------------
+    # 3. 精简消费聚合特征（避免冗余共线）
+    # -------------------------------------------------
+    spend_zero = full[SPEND_COLS].fillna(0.0)
+    full["TotalSpend"] = spend_zero.sum(axis=1)
+    full["HasSpend"] = (full["TotalSpend"] > 0).astype(int)
+    full["LuxurySpend"] = spend_zero[LUXURY_COLS].sum(axis=1)
+    full["BasicSpend"] = spend_zero[BASIC_COLS].sum(axis=1)
+    full["LuxuryRatio"] = full["LuxurySpend"] / (full["TotalSpend"] + 1e-5)
+    full["NumSpendCols"] = (spend_zero > 0).sum(axis=1)
+
+    tr_out = full.iloc[:n_train].copy()
+    tr_out[TARGET_COL] = train_df[TARGET_COL].values
+    te_out = full.iloc[n_train:].copy().reset_index(drop=True)
+    return tr_out, te_out
+
+
+def get_feature_sets() -> dict[str, tuple[list[str], list[str]]]:
+    struct_feats = BASE_FEATURE_COLS + STRUCT_CAT_COLS + STRUCT_NUM_COLS
+    struct_cats = BASE_CAT_COLS + STRUCT_CAT_COLS
+    return {
+        "exp005a_struct_plus_impute": (struct_feats, struct_cats),
+        "exp005b_plus_min_spend": (struct_feats + MIN_SPEND_COLS, struct_cats),
+        "exp005c_plus_spend_ratio": (
+            struct_feats + MIN_SPEND_COLS + RATIO_SPEND_COLS,
+            struct_cats,
+        ),
+    }
+
+exec
+/bin/bash -lc "cat multi_agent/bin/python
+ls -l outputs/exp006*; ls /home/yifeng/miniconda3/envs/kaggle/lib/python*/site-packages/ | grep -E '"'^(xgboost|pandas|scikit_learn).*dist-info'"'
+grep -nE 'boundary|deck_g|train_acc|random_state|Freq|CabinNumRelInDeck|Deck_Side|Pearson|exp006|corrcoef' src/exp010_xgboost_diverse_groupctx.py
+cat AGENTS.md" in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+#!/usr/bin/python3
+"""
+Cross-CLI CPU Guard Python Wrapper (护航 Codex CLI 与 AGY CLI)
+- 拦截脚本中危险的 n_jobs=-1 / thread_count=-1 / nthread=-1
+- 实时监测系统负载与并发训练进程数，超载时平滑退避等待而非锁死
+- 强制注入 4 线程 OpenMP/BLAS/LightGBM 上限并以 nice -n 5 启动真实 conda python
+"""
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+REAL_PYTHON = "/home/yifeng/miniconda3/envs/kaggle/bin/python"
+MAX_THREADS = "4"
+MAX_CONCURRENT = 4
+UNBOUNDED_RE = re.compile(
+    r"""(?:\b(?:n_jobs|thread_count|nthread|num_threads)\s*=\s*-1\b|["'](?:n_jobs|thread_count|nthread|num_threads)["']\s*:\s*-1\b)"""
+)
+
+def count_active_train_procs() -> int:
+    cnt = 0
+    proc_root = Path("/proc")
+    if not proc_root.exists():
+        return 0
+    my_pid = str(os.getpid())
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit() or entry.name == my_pid:
+            continue
+        try:
+            cmd = (entry / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", errors="ignore")
+        except OSError:
+            continue
+        if "spaceship-titanic" in cmd and "miniconda3/envs/kaggle/bin/python" in cmd and "orchestrator.py" not in cmd:
+            cnt += 1
+    return cnt
+
+def main() -> None:
+    args = sys.argv[1:]
+    # 1. 静态拦截目标 .py 文件中的 -1 无限制线程参数
+    for arg in args:
+        if arg.endswith(".py") and Path(arg).is_file():
+            try:
+                content = Path(arg).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if UNBOUNDED_RE.search(content):
+                sys.stderr.write(
+                    f"[CPU Guard Wrapper] 拒绝运行 {arg}：检测到无限制线程配置 (-1)。"
+                    f"请改为 n_jobs=4 / thread_count=4 / nthread=4 后重试！\n"
+                )
+                sys.exit(2)
+
+    # 2. 平滑负载退避（最多等待 20s）
+    nproc = os.cpu_count() or 8
+    for _ in range(10):
+        try:
+            load1 = os.getloadavg()[0]
+        except OSError:
+            load1 = 0.0
+        active = count_active_train_procs()
+        if active < MAX_CONCURRENT and load1 <= nproc * 0.90:
+            break
+        time.sleep(2.0)
+
+    # 3. 强制注入线程上限并降低调度优先级
+    for var in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+        "LIGHTGBM_NUM_THREADS",
+    ):
+        os.environ[var] = MAX_THREADS
+    try:
+        os.nice(5)
+    except OSError:
+        pass
+
+    os.execv(REAL_PYTHON, [REAL_PYTHON, *args])
+
+if __name__ == "__main__":
+    main()
+-rw-r--r-- 1 yifeng yifeng 69672 Dec 27 20:44 outputs/exp006_lgbm_reg_spatial_oof.npy
+-rw-r--r-- 1 yifeng yifeng 34344 Dec 27 20:44 outputs/exp006_lgbm_reg_spatial_test.npy
+pandas-3.1.2.dist-info
+scikit_learn-1.9.1.dist-info
+xgboost-3.2.0.dist-info
+pandas-3.1.2.dist-info
+scikit_learn-1.9.1.dist-info
+xgboost-3.2.0.dist-info
+9:4. 严格复用 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) 按 Group 切分，每折断言零重叠。
+10:5. CabinNumRelInDeck、DeckSideFreq、HomeDestFreq 与类别词表 100% 在每折 X_tr 内拟合后再变换 X_va / X_te。
+11:6. 两阶段流程：阶段1 固定适度正则基座做受控特征消融 (L005)；阶段2 在胜出特征上对比 depthwise 与 lossguide 容量/正则配置，自动拦截 train_val_gap > 0.055 (L004)，优选兼顾低 LogLoss 与低 exp006 相关度 (r < 0.990) 的配置执行 5-seed 最终训练。
+69:    out["Deck_Side"] = (
+164:    - CabinNumRelInDeck: 折内统计各 Deck 的 CabinNum 最大值归一化
+165:    - DeckSideFreq, HomeDestFreq: 折内统计高信息组合类别频次（未见类别填 0）
+173:    deck_side_counts = X_tr["Deck_Side"].astype(str).value_counts()
+179:        df["CabinNumRelInDeck"] = df["CabinNum"] / denom
+181:        df["DeckSideFreq"] = (
+182:            df["Deck_Side"].astype(str).map(deck_side_counts).fillna(0.0).astype(float)
+184:        df["HomeDestFreq"] = (
+200:    deck_g_mask = (tr_fe["Deck"] == "G").to_numpy()
+201:    deck_g_cryo_mask = ((tr_fe["Deck"] == "G") & (tr_fe["CryoSleep"] == True)).to_numpy()
+203:    deck_g_acc = float(accuracy_score(y_true[deck_g_mask], oof_probs[deck_g_mask] >= 0.5))
+204:    deck_g_cryo_acc = float(
+205:        accuracy_score(y_true[deck_g_cryo_mask], oof_probs[deck_g_cryo_mask] >= 0.5)
+209:        boundary_mask = (p005c >= 0.35) & (p005c <= 0.65)
+211:        boundary_mask = (oof_probs >= 0.35) & (oof_probs <= 0.65)
+212:    boundary_acc = float(accuracy_score(y_true[boundary_mask], oof_probs[boundary_mask] >= 0.5))
+214:    corr_006 = float(np.corrcoef(oof_probs, p006)[0, 1]) if p006 is not None else None
+215:    corr_007 = float(np.corrcoef(oof_probs, p007)[0, 1]) if p007 is not None else None
+217:        "deck_g_acc": deck_g_acc,
+218:        "deck_g_cryo_acc": deck_g_cryo_acc,
+219:        "boundary_035_065_acc": boundary_acc,
+220:        "oof_corr_vs_exp006": corr_006,
+242:    sgkf = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+245:    aux_cols = ["Deck", "CabinNum", "Deck_Side", "HomePlanet_Destination"]
+251:    fold_train_accs: list[float] = []
+279:            model = xgb.XGBClassifier(**xgb_params, random_state=seed)
+303:        fold_train_accs.append(fold_tr_acc)
+312:    train_acc = float(np.mean(fold_train_accs))
+315:    train_val_gap = float(train_acc - oof_acc)
+325:        f"DeckG={diag['deck_g_acc']:.5f} | DeckGCryo={diag['deck_g_cryo_acc']:.5f} | "
+326:        f"Bnd={diag['boundary_035_065_acc']:.5f} | r006={diag['oof_corr_vs_exp006']:.5f}"
+334:        "train_acc": train_acc,
+357:        "train_acc": round(res["train_acc"], 6),
+360:        "deck_g_acc": round(res["deck_g_acc"], 6),
+361:        "deck_g_cryo_acc": round(res["deck_g_cryo_acc"], 6),
+362:        "boundary_035_065_acc": round(res["boundary_035_065_acc"], 6),
+363:        "oof_corr_vs_exp006": round(res["oof_corr_vs_exp006"], 6)
+364:        if res["oof_corr_vs_exp006"] is not None
+394:    p006 = np.load(OUT_DIR / "exp006_lgbm_reg_spatial_oof.npy") if (OUT_DIR / "exp006_lgbm_reg_spatial_oof.npy").exists() else None
+401:    group1_cols = ["GroupNum", "CabinNumRelInDeck", "Deck_Side", "FineAgeStageNum"]
+422:    group3_freq_cols = ["DeckSideFreq", "HomeDestFreq"]
+424:    all_cats = list(base_cats) + ["Deck_Side"]
+472:        # 占位确保列存在（CabinNumRelInDeck, DeckSideFreq, HomeDestFreq 在折内覆盖）
+473:        for col in ("CabinNumRelInDeck", "DeckSideFreq", "HomeDestFreq"):
+497:        r for r in pool_s1 if (r["oof_corr_vs_exp006"] is not None and r["oof_corr_vs_exp006"] < 0.990)
+507:        f"r006={best_s1['oof_corr_vs_exp006']:.5f}"
+617:        if (r["oof_corr_vs_exp006"] is not None and r["oof_corr_vs_exp006"] < 0.990)
+698:    print(f"[{EXP_ID}] Train Accuracy       : {final_res['train_acc']:.5f}")
+703:    print(f"[{EXP_ID}] Deck G Acc           : {final_res['deck_g_acc']:.5f}")
+704:    print(f"[{EXP_ID}] Deck G & Cryo Acc    : {final_res['deck_g_cryo_acc']:.5f}")
+705:    print(f"[{EXP_ID}] Boundary [0.35,0.65] : {final_res['boundary_035_065_acc']:.5f}")
+706:    print(f"[{EXP_ID}] Corr vs exp006 (LGBM): {final_res['oof_corr_vs_exp006']:.5f}")
+728:        "train_acc": round(final_res["train_acc"], 6),
+735:        "deck_g_acc": round(final_res["deck_g_acc"], 6),
+736:        "deck_g_cryo_acc": round(final_res["deck_g_cryo_acc"], 6),
+737:        "boundary_035_065_acc": round(final_res["boundary_035_065_acc"], 6),
+738:        "oof_corr_vs_exp006": round(final_res["oof_corr_vs_exp006"], 6)
+739:        if final_res["oof_corr_vs_exp006"] is not None
+# Spaceship Titanic 多 Agent 协作与防 CPU 阻塞铁律 (Codex / AGY 通用)
+
+1. **防 CPU 阻塞（强制）**：所有模型训练代码（LightGBM / CatBoost / XGBoost / Scikit-Learn / PyTorch）**严禁使用 `n_jobs=-1`、`thread_count=-1`、`nthread=-1`、`num_threads=-1`**，统一显式设置为 `<= 4`（推荐 `n_jobs=4` / `thread_count=4`）。项目 `multi_agent/bin/python` 包装器与 `.agents/hooks.json` 会双重拦截违规脚本。
+2. **统一验证尺子（强制）**：所有实验必须使用 `src/cv_framework.py` 定义的同一套 `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)`（按 `PassengerId` 的 `Group` 分组切分），严禁改写切分逻辑或在折外使用标签 `Transported`。
+3. **文件写入隔离（强制）**：并行实验 Agent 仅可写入指派给自己的 `src/exp*.py`、`outputs/exp*_{oof,test}.npy` 与 `multi_agent/state/round_*_result.json`，严禁修改 `src/cv_framework.py`、`src/features.py`、`experiments.md`、`multi_agent/lessons.json` 或其他实验脚本。
+4. **Python 运行环境**：直接执行 `python src/xxx.py`（`PATH` 已指向受 CPU Guard 保护的 `kaggle` Conda Python，等价于 `/home/yifeng/miniconda3/envs/kaggle/bin/python`）。
+
+exec
+/bin/bash -lc "sed -n '60,96p;161,189p;389,410p' src/exp010_xgboost_diverse_groupctx.py
+ls outputs/*005*; cat /sys/fs/cgroup/cpu.max; uptime; ls -ld outputs multi_agent/state; ls -l data/raw/" in /home/yifeng/projects/spaceship-titanic
+ succeeded in 0ms:
+GAP_LIMIT = 0.055
+
+
+def add_row_level_features(df: pd.DataFrame) -> pd.DataFrame:
+    """添加纯行级确定性特征：空间/细分年龄 + 非单调消费结构表征（不修改原始消费尺度）。"""
+    out = df.copy()
+
+    # 1. GroupNum & 组合类别（用于类别分裂或折内频次编码）
+    out["GroupNum"] = out["Group"].astype(int)
+    out["Deck_Side"] = (
+        out["Deck"].fillna("__MISSING__").astype(str)
+        + "_"
+        + out["Side"].fillna("__MISSING__").astype(str)
+    )
+    out["HomePlanet_Destination"] = (
+        out["HomePlanet"].fillna("__MISSING__").astype(str)
+        + "_"
+        + out["Destination"].fillna("__MISSING__").astype(str)
+    )
+
+    # 2. 细分年龄阶段 (0: Age==0 婴儿, 1: 1..4, 2: 5..12, 3: 13..17, 4: 18..35, 5: >35, NaN 保留)
+    age = pd.to_numeric(out["Age"], errors="coerce")
+    fine_age = np.full(len(out), np.nan, dtype=float)
+    fine_age[age == 0] = 0.0
+    fine_age[(age >= 1) & (age <= 4)] = 1.0
+    fine_age[(age >= 5) & (age <= 12)] = 2.0
+    fine_age[(age >= 13) & (age <= 17)] = 3.0
+    fine_age[(age >= 18) & (age <= 35)] = 4.0
+    fine_age[age > 35] = 5.0
+    out["FineAgeStageNum"] = fine_age
+
+    # 3. 跨列非单调消费占比（省略 VRDeckRatio 消除求和为 1 的完全共线）
+    total_spend = pd.to_numeric(out["TotalSpend"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+    denom = total_spend + 1e-5
+    for col in ["RoomService", "FoodCourt", "ShoppingMall", "Spa"]:
+        vals = pd.to_numeric(out[col], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+        out[f"{col}Ratio"] = vals / denom
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """
+    严格仅在 X_tr 上拟合折内特征并变换 X_tr / X_va / X_te：
+    - CabinNumRelInDeck: 折内统计各 Deck 的 CabinNum 最大值归一化
+    - DeckSideFreq, HomeDestFreq: 折内统计高信息组合类别频次（未见类别填 0）
+    """
+    X_tr, X_va, X_te = X_tr.copy(), X_va.copy(), X_te.copy()
+
+    deck_max = X_tr.groupby("Deck", dropna=True)["CabinNum"].max()
+    global_max = float(X_tr["CabinNum"].max())
+    assert np.isfinite(global_max) and global_max > 0, "Invalid global CabinNum max"
+
+    deck_side_counts = X_tr["Deck_Side"].astype(str).value_counts()
+    home_dest_counts = X_tr["HomePlanet_Destination"].astype(str).value_counts()
+
+    for df in (X_tr, X_va, X_te):
+        denom = df["Deck"].map(deck_max).astype(float).fillna(global_max)
+        denom = denom.where(denom > 0, global_max)
+        df["CabinNumRelInDeck"] = df["CabinNum"] / denom
+
+        df["DeckSideFreq"] = (
+            df["Deck_Side"].astype(str).map(deck_side_counts).fillna(0.0).astype(float)
+        )
+        df["HomeDestFreq"] = (
+            df["HomePlanet_Destination"].astype(str).map(home_dest_counts).fillna(0.0).astype(float)
+        )
+
+    return X_tr, X_va, X_te
+
+    base_feats, base_cats = get_feature_sets()["exp005c_plus_spend_ratio"]
+    y = tr_fe[TARGET_COL].astype(int).to_numpy()
+    groups = tr_groups
+
+    # 读取已有基线 OOF 预测用于相关度与边界带评估
+    p006 = np.load(OUT_DIR / "exp006_lgbm_reg_spatial_oof.npy") if (OUT_DIR / "exp006_lgbm_reg_spatial_oof.npy").exists() else None
+    p007 = np.load(OUT_DIR / "exp007_catboost_oblivious_oof.npy") if (OUT_DIR / "exp007_catboost_oblivious_oof.npy").exists() else None
+    p005c = np.load(OUT_DIR / "exp005c_plus_spend_ratio_oof.npy") if (OUT_DIR / "exp005c_plus_spend_ratio_oof.npy").exists() else None
+
+    # ---------------------------------------------------------
+    # 定义 3 组结构差异化正交特征集合用于 Stage 1 受控消融 (L005)
+    # ---------------------------------------------------------
+    group1_cols = ["GroupNum", "CabinNumRelInDeck", "Deck_Side", "FineAgeStageNum"]
+    group2_cols = [
+        "RoomServiceRatio",
+        "FoodCourtRatio",
+        "ShoppingMallRatio",
+        "SpaRatio",
+        "SpendEntropy",
+    ]
+    group3_ctx_cols = [
+        "GroupNumChildren",
+outputs/exp005a_struct_plus_impute_oof.npy
+outputs/exp005a_struct_plus_impute_test.npy
+outputs/exp005b_plus_min_spend_oof.npy
+outputs/exp005b_plus_min_spend_test.npy
+outputs/exp005c_plus_spend_ratio_oof.npy
+outputs/exp005c_plus_spend_ratio_test.npy
+cat: /sys/fs/cgroup/cpu.max: No such file or directory
+ 21:27:14 up  4:57,  1 user,  load average: 0.13, 0.37, 1.59
+drwxr-xr-x 2 yifeng yifeng 4096 Dec 27 21:26 multi_agent/state
+drwxr-xr-x 2 yifeng yifeng 4096 Dec 27 21:09 outputs
+total 1212
+-rw-r--r-- 1 yifeng yifeng  59902 Dec 27 19:54 sample_submission.csv
+-rw-r--r-- 1 yifeng yifeng 372487 Dec 27 19:54 test.csv
+-rw-r--r-- 1 yifeng yifeng 805421 Dec 27 19:54 train.csv
+
+codex
+提案列出的 25 个基准特征加 6 个新增特征，合计 31 个，比标注的 32 个少 1 个。我会按列名清单实现，三个视图实际为 31、38、40 维，并把这处差异写入结果。边界带沿用上一轮 exp005c 的固定样本，方便横向比较。
+exec
+/bin/bash -lc "cat > src/exp013_xgboost_depthwise_groupa.py <<'PY'
+\"\"\"Round 3: depthwise XGBoost, GroupA and spend composition. At most 45 fits.\"\"\"
+import os
+import sys
+import time
+
+START = time.monotonic()
+sys.dont_write_bytecode = True
+for key in (\"OMP_NUM_THREADS\", \"OPENBLAS_NUM_THREADS\", \"MKL_NUM_THREADS\", \"NUMEXPR_NUM_THREADS\"):
+    os.environ[key] = \"4\"
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import numpy as np
+import pandas as pd
+import xgboost as xgb
+from sklearn.metrics import log_loss
+
+from cv_framework import (
+    N_SPLITS, OUT_DIR, PROJECT_DIR, SEED, TARGET_COL, StratifiedGroupKFold,
+    encode_categoricals_per_fold, get_groups, load_raw_data,
+)
+from features import SPEND_COLS, build_features, get_feature_sets
+
+EXP_ID = Path(__file__).stem
+RESULT = PROJECT_DIR / \"multi_agent\" / \"state\" / f\"round_3_{EXP_ID}_result.json\"
+OOF = OUT_DIR / f\"{EXP_ID}_oof.npy\"
+TEST = OUT_DIR / f\"{EXP_ID}_test.npy\"
+BASE, BASE_CATS = get_feature_sets()[\"exp005c_plus_spend_ratio\"]
+CATS = BASE_CATS + [\"Deck_Side\"]
+V1 = BASE + [\"GroupNum\", \"Deck_Side\", \"CabinNumRelInDeck\",
+             \"GroupNumChildren\", \"GroupHasAdult\", \"FineAgeStageNum\"]
+RATIOS = [col + \"Ratio\" for col in SPEND_COLS]
+V2 = V1 + RATIOS + [\"MaxSpendShare\", \"SpendEntropy\"]
+V3 = V2 + [\"DeckSideFreq\", \"HomeDestFreq\"]
+VIEWS = {\"V1_base_groupa\": V1, \"V2_plus_spend_struct\": V2, \"V3_plus_fold_freq\": V3}
+COMMON = dict(objective=\"binary:logistic\", eval_metric=\"logloss\", tree_method=\"hist\",
+              grow_policy=\"depthwise\", enable_categorical=True, max_cat_to_onehot=4,
+              n_estimators=2500, learning_rate=0.025, early_stopping_rounds=100,
+              n_jobs=4, nthread=4)
+CONFIGS = {
+    \"D0\": dict(max_depth=5, colsample_bytree=0.50, colsample_bynode=0.65,
+               subsample=0.80, min_child_weight=10, gamma=0.08, reg_alpha=0.4, reg_lambda=6.0),
+    \"D1_strong_col\": dict(max_depth=5, colsample_bytree=0.45, colsample_bynode=0.60,
+                          subsample=0.75, min_child_weight=8, gamma=0.05, reg_alpha=0.2, reg_lambda=8.0),
+    \"D2_depth4\": dict(max_depth=4, colsample_bytree=0.55, colsample_bynode=0.70,
+                      subsample=0.85, min_child_weight=8, gamma=0.05, reg_alpha=0.3, reg_lambda=5.0),
+}
+
+
+def add_features(df):
+    def pair(a, b):
+        return df[a].fillna(\"__MISSING__\") + \"_\" + df[b].fillna(\"__MISSING__\")
+
+    df[\"GroupNum\"] = df[\"Group\"].astype(int)
+    df[\"Deck_Side\"] = pair(\"Deck\", \"Side\")
+    df[\"HomeDestKey\"] = pair(\"HomePlanet\", \"Destination\")
+    age = df[\"Age\"]
+    df[\"GroupNumChildren\"] = age.le(12).groupby(df[\"Group\"]).transform(\"sum\").astype(float)
+    df[\"GroupHasAdult\"] = age.ge(18).groupby(df[\"Group\"]).transform(\"any\").astype(int)
+    df[\"FineAgeStageNum\"] = pd.cut(age, [-np.inf, 0, 4, 12, 17, 35, np.inf], labels=False)
+    shares = df[SPEND_COLS].fillna(0).to_numpy() / (df[\"TotalSpend\"].to_numpy()[:, None] + 1e-5)
+    df[RATIOS] = shares
+    df[\"MaxSpendShare\"] = shares.max(axis=1)
+    df[\"SpendEntropy\"] = -(shares * np.log(np.where(shares > 0, shares, 1))).sum(axis=1)
+
+
+def prepare_folds(tr_fe, te_fe, y, groups):
+    splitter = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
+    folds = []
+    for tr_idx, va_idx in splitter.split(tr_fe, y, groups):
+        assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0
+        X_tr, X_va, X_te = tr_fe.iloc[tr_idx].copy(), tr_fe.iloc[va_idx].copy(), te_fe.copy()
+        deck_max = X_tr.groupby(\"Deck\")[\"CabinNum\"].max()
+        overall_max = X_tr[\"CabinNum\"].max()
+        deck_freq = X_tr[\"Deck_Side\"].value_counts()
+        home_freq = X_tr[\"HomeDestKey\"].value_counts()
+        for frame in (X_tr, X_va, X_te):
+            denom = frame[\"Deck\"].map(deck_max)
+            frame[\"CabinNumRelInDeck\"] = frame[\"CabinNum\"] / denom.where(denom > 0, overall_max)
+            frame[\"DeckSideFreq\"] = frame[\"Deck_Side\"].map(deck_freq).fillna(0.0)
+            frame[\"HomeDestFreq\"] = frame[\"HomeDestKey\"].map(home_freq).fillna(0.0)
+        frames = encode_categoricals_per_fold(X_tr[V3], X_va[V3], X_te[V3], CATS)
+        folds.append((tr_idx, va_idx, frames))
+    assert np.array_equal(np.sort(np.concatenate([va for _, va, _ in folds])), np.arange(len(y)))
+    return folds
+
+
+class Deadline(xgb.callback.TrainingCallback):
+    def after_iteration(self, model, epoch, evals_log):
+        if time.monotonic() - START >= 144:
+            raise TimeoutError(\"Fit budget exhausted\")
+        return False
+
+
+@dataclass
+class Candidate:
+    view: str
+    config: str
+    seeds: list
+    train: list
+    oof: np.ndarray
+    test: np.ndarray
+    metrics: dict
+
+
+def check_probs(p, n):
+    assert p.shape == (n,) and np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
+
+
+def atomic_write(path, data):
+    # Stage beside the destination so replacement is atomic on this filesystem.
+    with NamedTemporaryFile(dir=path.parent, prefix=path.name + \".\", delete=False) as f:
+        try:
+            if isinstance(data, np.ndarray):
+                np.save(f, data, allow_pickle=False)
+            else:
+                f.write(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode())
+            f.close()
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def rank(c):
+    m = c.metrics
+    return (-m[\"oof_acc\"], m[\"oof_corr_vs_exp006\"], -m[\"deck_g_acc\"], m[\"oof_logloss\"])
+
+
+def choose_view(candidates):
+    base = candidates[0].metrics
+    valid = [c for c in candidates if c.metrics[\"overfitting_gate_passed\"]]
+    preferred = []
+    for c in valid:
+        m = c.metrics
+        gain = m[\"oof_acc\"] - base[\"oof_acc\"]
+        if (gain >= 0.0015 or (gain >= 0.001 and m[\"deck_g_acc\"] > base[\"deck_g_acc\"])) and (
+            m[\"oof_logloss\"] <= base[\"oof_logloss\"] + 0.0015
+        ):
+            preferred.append(c)
+    if preferred:
+        return min(preferred, key=rank), \"L008 improvement over V1\"
+    if valid:
+        return min(valid, key=rank), \"No L008 uplift. Ranked eligible views by accuracy then correlation.\"
+    # Only a tuning input. Never promote a failed gate to a successful checkpoint.
+    return min(candidates, key=lambda c: c.metrics[\"train_val_gap\"]), \"All D0 gaps failed. Retune only.\"
+
+
+def choose_configs(candidates):
+    valid = [c for c in candidates if c.metrics[\"overfitting_gate_passed\"]]
+    if not valid:
+        return [], \"All configurations failed the gap gate.\"
+    limit = min(c.metrics[\"oof_logloss\"] for c in valid) + 0.001
+    near = [c for c in valid if c.metrics[\"oof_logloss\"] <= limit]
+    diverse = [c for c in near if c.metrics[\"oof_corr_vs_exp006\"] <= 0.993]
+    reason = \"Correlation target met.\" if diverse else \"No eligible near-best loss configuration met r <= 0.993.\"
+    return sorted(valid, key=lambda c: (c not in near, c not in diverse, rank(c))), reason
+
+
+def main():
+    train_df, test_df, _ = load_raw_data()
+    groups = get_groups(train_df)
+    y = train_df[TARGET_COL].astype(int).to_numpy()
+    tr_fe, te_fe = build_features(train_df, test_df, apply_logic_impute=True)
+    assert len(set(tr_fe[\"Group\"]) & set(te_fe[\"Group\"])) == 0
+    tr_fe = tr_fe.drop(columns=TARGET_COL)
+    for frame in (tr_fe, te_fe):
+        add_features(frame)
+    folds = prepare_folds(tr_fe, te_fe, y, groups)
+    p006 = np.load(OUT_DIR / \"exp006_lgbm_reg_spatial_oof.npy\")
+    p005c = np.load(OUT_DIR / \"exp005c_plus_spend_ratio_oof.npy\")
+    check_probs(p006, 8693)
+    check_probs(p005c, 8693)
+    boundary = (p005c >= 0.35) & (p005c <= 0.65)
+    deck = tr_fe[\"Deck\"].eq(\"G\").to_numpy()
+    cryo = deck & tr_fe[\"CryoSleep\"].eq(True).to_numpy()
+    total_fits = 0
+    history = []
+    notes = [\"Named columns give 31/38/40 features (25 + 6 + 7 + 2), one fewer per view than stated.\",
+             \"Boundary fixed by exp005c OOF in [0.35,0.65]. Train accuracy is the mean across folds.\"]
+
+    def evaluate(view, config, seeds, previous=None):
+        nonlocal total_fits
+        cols = VIEWS[view]
+        all_seeds = (previous.seeds if previous else []) + seeds
+        old_n = len(all_seeds) - len(seeds)
+        oof = np.full(len(y), np.nan)
+        test = np.zeros(len(test_df))
+        if previous:
+            assert (previous.view, previous.config) == (view, config)
+            test += previous.test * old_n
+        train_preds, train_scores, fold_scores = [], [], []
+        for i, (ti, vi, frames) in enumerate(folds):
+            X_tr, X_va, X_te = (frame[cols] for frame in frames)
+            tr = previous.train[i] * old_n if previous else np.zeros(len(ti))
+            va = previous.oof[vi] * old_n if previous else np.zeros(len(vi))
+            for seed in seeds:
+                if time.monotonic() - START >= 143:
+                    raise TimeoutError(\"Stop before the next fit\")
+                assert total_fits < 45
+                model = xgb.XGBClassifier(**COMMON, **CONFIGS[config], random_state=seed,
+                                          callbacks=[Deadline()])
+                total_fits += 1
+                model.fit(X_tr, y[ti], eval_set=[(X_va, y[vi])], verbose=False)
+                tr += model.predict_proba(X_tr)[:, 1]
+                va += model.predict_proba(X_va)[:, 1]
+                test += model.predict_proba(X_te)[:, 1].astype(float) / N_SPLITS
+            tr /= len(all_seeds)
+            train_preds.append(tr)
+            oof[vi] = va / len(all_seeds)
+            train_scores.append(float(((tr >= 0.5) == y[ti]).mean()))
+            fold_scores.append(float(((oof[vi] >= 0.5) == y[vi]).mean()))
+        test /= len(all_seeds)
+        check_probs(oof, 8693)
+        check_probs(test, 4277)
+        correct = (oof >= 0.5) == y
+        train_acc, oof_acc = float(np.mean(train_scores)), float(correct.mean())
+        train_val_gap = train_acc - oof_acc
+        overfitting_gate_passed = (train_val_gap <= 0.055)
+        metrics = dict(
+            view=view, config=config, seeds=all_seeds, num_features=len(cols),
+            train_acc=train_acc, oof_acc=oof_acc, oof_logloss=float(log_loss(y, oof)),
+            train_val_gap=train_val_gap, overfitting_gate_passed=overfitting_gate_passed,
+            fold_scores=fold_scores, fold_mean=float(np.mean(fold_scores)), fold_std=float(np.std(fold_scores)),
+            test_pos_rate=float((test >= 0.5).mean()), deck_g_acc=float(correct[deck].mean()),
+            deck_g_cryo_acc=float(correct[cryo].mean()), boundary_035_065_acc=float(correct[boundary].mean()),
+            oof_corr_vs_exp006=float(np.corrcoef(oof, p006)[0, 1]),
+            boundary_035_065_corr_vs_exp006=float(np.corrcoef(oof[boundary], p006[boundary])[0, 1]),
+            deck_g_corr_vs_exp006=float(np.corrcoef(oof[deck], p006[deck])[0, 1]),
+        )
+        history.append(metrics)
+        print(f\"{total_fits} fits {time.monotonic()-START:.2f}s\", json.dumps(metrics), flush=True)
+        return Candidate(view, config, all_seeds, train_preds, oof, test, metrics)
+
+    def save(c, stage):
+        atomic_write(OOF, c.oof)
+        atomic_write(TEST, c.test)
+        report = dict(exp_id=EXP_ID, round=3, script_path=f\"src/{EXP_ID}.py\", model_family=\"xgboost\",
+                      status=\"success\" if c.metrics[\"overfitting_gate_passed\"] else \"failed\",
+                      **c.metrics, notes=\" \".join(notes), stage=stage, total_fits=total_fits,
+                      runtime_seconds=round(time.monotonic() - START, 3), ablation_summary=history,
+                      features=VIEWS[c.view], params={**COMMON, **CONFIGS[c.config]},
+                      oof_path=str(OOF.relative_to(PROJECT_DIR)), test_path=str(TEST.relative_to(PROJECT_DIR)))
+        atomic_write(RESULT, report)
+        print(f\"Saved {stage}: {c.view} {c.config} {c.seeds} | {notes[-1]}\", flush=True)
+
+    best = None
+    try:
+        views = [evaluate(v, \"D0\", [SEED]) for v in VIEWS]
+        best, reason = choose_view(views)
+        notes.append(reason)
+        save(best, \"stage1\")
+        configs = [best] + [evaluate(best.view, k, [SEED]) for k in (\"D1_strong_col\", \"D2_depth4\")]
+        ranked, reason = choose_configs(configs)
+        notes.append(reason)
+        if not ranked:
+            save(best, \"failed_gate\")
+            return
+        best = ranked[0]
+        save(best, \"stage2\")
+        ensemble = evaluate(best.view, best.config, [1024, 2025, 777, 9999], previous=best)
+        assert total_fits == 45
+        if ensemble.metrics[\"overfitting_gate_passed\"]:
+            best = ensemble
+        else:
+            notes.append(\"Ensemble gap failed. Used next eligible single-seed configuration if available.\")
+            best = ranked[1] if len(ranked) > 1 else best
+        save(best, \"stage3\")
+    except TimeoutError:
+        if best is None:
+            raise
+        notes.append(\"Time limit reached. Retained last complete checkpoint.\")
+        save(best, \"time_limit\")
+
+
+if __name__ == \"__main__\":
+    main()
+PY
+python src/exp013_xgboost_depthwise_groupa.py" in /home/yifeng/projects/spaceship-titanic
+codex
+脚本已通过 CPU Guard 启动。V1 的五折 OOF 准确率为 0.81479，训练与验证准确率差为 0.05444，刚好低于 0.055 门槛。接下来会比较消费结构和折内频次特征的增益。
+ succeeded in 53868ms:
+5 fits 7.30s {"view": "V1_base_groupa", "config": "D0", "seeds": [42], "num_features": 31, "train_acc": 0.869233742450905, "oof_acc": 0.8147935120211665, "oof_logloss": 0.3790110623794341, "train_val_gap": 0.054440230429738556, "overfitting_gate_passed": true, "fold_scores": [0.816561242093157, 0.8292121909143185, 0.8142610695802185, 0.8055235903337169, 0.8084004602991944], "fold_mean": 0.8147917106441211, "fold_std": 0.008223250060294066, "test_pos_rate": 0.5104044891278934, "deck_g_acc": 0.7069167643610785, "deck_g_cryo_acc": 0.6533333333333333, "boundary_035_065_acc": 0.5581151832460733, "oof_corr_vs_exp006": 0.9971986766683255, "boundary_035_065_corr_vs_exp006": 0.9507739825468529, "deck_g_corr_vs_exp006": 0.9945976856693556}
+10 fits 13.02s {"view": "V2_plus_spend_struct", "config": "D0", "seeds": [42], "num_features": 38, "train_acc": 0.8688312825764545, "oof_acc": 0.8147935120211665, "oof_logloss": 0.3797247188989205, "train_val_gap": 0.05403777055528802, "overfitting_gate_passed": true, "fold_scores": [0.8142610695802185, 0.8274870615296147, 0.8188614146060954, 0.807825086306099, 0.8055235903337169], "fold_mean": 0.8147916444711489, "fold_std": 0.007905035270205536, "test_pos_rate": 0.5104044891278934, "deck_g_acc": 0.712778429073857, "deck_g_cryo_acc": 0.6555555555555556, "boundary_035_065_acc": 0.5612565445026177, "oof_corr_vs_exp006": 0.9959419247236788, "boundary_035_065_corr_vs_exp006": 0.9300066042443854, "deck_g_corr_vs_exp006": 0.9939784507376611}
+15 fits 17.99s {"view": "V3_plus_fold_freq", "config": "D0", "seeds": [42], "num_features": 40, "train_acc": 0.8612393365707938, "oof_acc": 0.8165190383066835, "oof_logloss": 0.3803250174255415, "train_val_gap": 0.04472029826411028, "overfitting_gate_passed": true, "fold_scores": [0.8125359401955147, 0.8343875790684301, 0.816561242093157, 0.8107019562715765, 0.8084004602991944], "fold_mean": 0.8165174355855745, "fold_std": 0.009326321247954777, "test_pos_rate": 0.5101706803834464, "deck_g_acc": 0.7139507620164126, "deck_g_cryo_acc": 0.6607407407407407, "boundary_035_065_acc": 0.5638743455497383, "oof_corr_vs_exp006": 0.9957408967919551, "boundary_035_065_corr_vs_exp006": 0.9271925368910816, "deck_g_corr_vs_exp006": 0.9929769531183705}
+Saved stage1: V3_plus_fold_freq D0 [42] | L008 improvement over V1
+20 fits 23.26s {"view": "V3_plus_fold_freq", "config": "D1_strong_col", "seeds": [42], "num_features": 40, "train_acc": 0.8648627904394639, "oof_acc": 0.8155987576210745, "oof_logloss": 0.38001150711096077, "train_val_gap": 0.049264032818389425, "overfitting_gate_passed": true, "fold_scores": [0.8182863714778609, 0.8309373202990225, 0.8159861989649224, 0.8055235903337169, 0.8072497123130035], "fold_mean": 0.8155966386777053, "fold_std": 0.00909791641023712, "test_pos_rate": 0.5090016366612111, "deck_g_acc": 0.7147323173114498, "deck_g_cryo_acc": 0.6614814814814814, "boundary_035_065_acc": 0.5617801047120419, "oof_corr_vs_exp006": 0.9957668390439826, "boundary_035_065_corr_vs_exp006": 0.9277815136379152, "deck_g_corr_vs_exp006": 0.9925837263835479}
+25 fits 28.66s {"view": "V3_plus_fold_freq", "config": "D2_depth4", "seeds": [42], "num_features": 40, "train_acc": 0.8585929638890215, "oof_acc": 0.8167491084780858, "oof_logloss": 0.3804347164330252, "train_val_gap": 0.041843855410935715, "overfitting_gate_passed": true, "fold_scores": [0.8177113283496262, 0.8326624496837263, 0.8182863714778609, 0.807825086306099, 0.8072497123130035], "fold_mean": 0.8167469896260633, "fold_std": 0.009234718725748218, "test_pos_rate": 0.5101706803834464, "deck_g_acc": 0.716295427901524, "deck_g_cryo_acc": 0.6592592592592592, "boundary_035_065_acc": 0.5664921465968586, "oof_corr_vs_exp006": 0.9960800530817043, "boundary_035_065_corr_vs_exp006": 0.9308123669965269, "deck_g_corr_vs_exp006": 0.9920690077910392}
+Saved stage2: V3_plus_fold_freq D2_depth4 [42] | No eligible near-best loss configuration met r <= 0.993.
+45 fits 53.68s {"view": "V3_plus_fold_freq", "config": "D2_depth4", "seeds": [42, 1024, 2025, 777, 9999], "num_features": 40, "train_acc": 0.8593694953816877, "oof_acc": 0.8153686874496722, "oof_logloss": 0.37975474017359573, "train_val_gap": 0.04400080793201555, "overfitting_gate_passed": true, "fold_scores": [0.8171362852213916, 0.8274870615296147, 0.8159861989649224, 0.80897583429229, 0.8072497123130035], "fold_mean": 0.8153670184642445, "fold_std": 0.007171429809035446, "test_pos_rate": 0.5113397241056815, "deck_g_acc": 0.7155138726064869, "deck_g_cryo_acc": 0.6622222222222223, "boundary_035_065_acc": 0.5602094240837696, "oof_corr_vs_exp006": 0.9965593840579777, "boundary_035_065_corr_vs_exp006": 0.9400004564917428, "deck_g_corr_vs_exp006": 0.9928896089038649}
+Saved stage3: V3_plus_fold_freq D2_depth4 [42, 1024, 2025, 777, 9999] | No eligible near-best loss configuration met r <= 0.993.
+
+codex
+45 次拟合已完成，耗时约 54 秒，脚本退出码为 0。五种子平均后的 LogLoss 有改善，但准确率低于单种子。我会从保存的概率数组重算五折指标、过拟合门槛和相关度，核对结果 JSON。
+exec
+/bin/bash -lc "python -B - <<'PY'
+import json,sys
+from pathlib import Path
+import numpy as np
+from sklearn.metrics import log_loss
+sys.path.insert(0,'src')
+from cv_framework import load_raw_data, get_groups, StratifiedGroupKFold, TARGET_COL
+exp = 'exp013_xgboost_depthwise_groupa'
+report = json.loads(Path(f'multi_agent/state/round_3_{exp}_result.json').read_text())
+assert report['stage']=='stage3' and report['status']=='success' and report['total_fits']==45 and report['runtime_seconds']<150
+assert report['exp_id']==exp and report['round']==3 and report['model_family']=='xgboost'
+assert report['script_path']==f'src/{exp}.py'
+assert report['num_features']==len(set(report['features']))
+oof,test = [np.load(report[k+'_path'], allow_pickle=False) for k in ('oof','test')]
+for p,n in [(oof,8693),(test,4277)]:
+    assert p.shape==(n,) and np.isfinite(p).all() and np.all((p>=0)&(p<=1))
+df,te,_=load_raw_data()
+y=df[TARGET_COL].astype(int).to_numpy()
+groups=get_groups(df)
+assert not set(groups)&set(get_groups(te))
+correct=(oof>=0.5)==y
+scores=[]
+for tr_idx,va_idx in StratifiedGroupKFold(n_splits=5,shuffle=True,random_state=42).split(df,y,groups):
+    assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0
+    scores.append(correct[va_idx].mean())
+ref=np.load('outputs/exp006_lgbm_reg_spatial_oof.npy')
+p=np.load('outputs/exp005c_plus_spend_ratio_oof.npy')
+b=(p>=.35)&(p<=.65)
+g=df.Cabin.str.startswith('G/',na=False).to_numpy()
+checks=dict(oof_acc=correct.mean(),oof_logloss=log_loss(y,oof),train_val_gap=report['train_acc']-correct.mean(),
+    fold_scores=scores,fold_mean=np.mean(scores),fold_std=np.std(scores),test_pos_rate=(test>=.5).mean(),
+    deck_g_acc=correct[g].mean(),boundary_035_065_acc=correct[b].mean(),oof_corr_vs_exp006=np.corrcoef(oof,ref)[0,1],
+    boundary_035_065_corr_vs_exp006=np.corrcoef(oof[b],ref[b])[0,1],deck_g_corr_vs_exp006=np.corrcoef(oof[g],ref[g])[0,1])
+for key,value in checks.items():
+    np.testing.assert_allclose(report[key],value,atol=1e-12,rtol=0)
+assert report['overfitting_gate_passed']==(report['train_val_gap']<=0.055)
+print('Verified',oof.shape,test.shape, 'Deck G',g.sum(),'boundary',b.sum(), 'correct',correct.sum())
+print(json.dumps({k:v for k,v in report.items() if k not in ['features','params','ablation_summary']},indent=2))
+PY" in /home/yifeng/projects/spaceship-titanic
+ succeeded in 2123ms:
+Verified (8693,) (4277,) Deck G 2559 boundary 1910 correct 7088
+{
+  "exp_id": "exp013_xgboost_depthwise_groupa",
+  "round": 3,
+  "script_path": "src/exp013_xgboost_depthwise_groupa.py",
+  "model_family": "xgboost",
+  "status": "success",
+  "view": "V3_plus_fold_freq",
+  "config": "D2_depth4",
+  "seeds": [
+    42,
+    1024,
+    2025,
+    777,
+    9999
+  ],
+  "num_features": 40,
+  "train_acc": 0.8593694953816877,
+  "oof_acc": 0.8153686874496722,
+  "oof_logloss": 0.37975474017359573,
+  "train_val_gap": 0.04400080793201555,
+  "overfitting_gate_passed": true,
+  "fold_scores": [
+    0.8171362852213916,
+    0.8274870615296147,
+    0.8159861989649224,
+    0.80897583429229,
+    0.8072497123130035
+  ],
+  "fold_mean": 0.8153670184642445,
+  "fold_std": 0.007171429809035446,
+  "test_pos_rate": 0.5113397241056815,
+  "deck_g_acc": 0.7155138726064869,
+  "deck_g_cryo_acc": 0.6622222222222223,
+  "boundary_035_065_acc": 0.5602094240837696,
+  "oof_corr_vs_exp006": 0.9965593840579777,
+  "boundary_035_065_corr_vs_exp006": 0.9400004564917428,
+  "deck_g_corr_vs_exp006": 0.9928896089038649,
+  "notes": "Named columns give 31/38/40 features (25 + 6 + 7 + 2), one fewer per view than stated. Boundary fixed by exp005c OOF in [0.35,0.65]. Train accuracy is the mean across folds. L008 improvement over V1 No eligible near-best loss configuration met r <= 0.993.",
+  "stage": "stage3",
+  "total_fits": 45,
+  "runtime_seconds": 53.687,
+  "oof_path": "outputs/exp013_xgboost_depthwise_groupa_oof.npy",
+  "test_path": "outputs/exp013_xgboost_depthwise_groupa_test.npy"
+}
+
+codex
+## 实验报告 · exp013_xgboost_depthwise_groupa
+
+**运行成功，过拟合门禁通过。** 共拟合 45 次，耗时 53.69 秒，退出码 0。
+
+最终采用 V3 + D2（depth=4）配置，5 个随机种子平均。
+
+| 指标 | 最终结果 | 判定 |
+|---|---:|---|
+| OOF Accuracy | 0.81537 | 未达 0.8165 |
+| OOF LogLoss | 0.37975 | — |
+| Train Accuracy | 0.85937 | — |
+| Train-Val Gap | 0.04400 | ✅ 通过 |
+| Fold Mean ± Std | 0.81537 ± 0.00717 | — |
+| Deck G Accuracy | 0.71551 | ✅ 达标 |
+| 边界带 Accuracy | 0.56021 | — |
+| 与 exp006 相关度 | 0.99656 | 未达 ≤0.993 |
+| Test 正类率 | 0.51134 | — |
+
+**关键发现**
+
+- V3 相比 V1 的单种子 OOF 准确率提升 0.173 个百分点，验证了消费结构与折内频次特征的价值。
+- D2 单种子准确率达到 0.81675，五种子平均后降至 0.81537，但 LogLoss 改善。
+- 与 exp006 仍高度相关，去同质化目标未达成。
+- 按提案实际列名计算，三个视图分别为 31、38、40 维，均比提案标注少一维，已在 JSON 中注明。
+
+**产物已落盘并通过独立复核**
+
+- [实验脚本](src/exp013_xgboost_depthwise_groupa.py)
+- [OOF 预测](outputs/exp013_xgboost_depthwise_groupa_oof.npy)
+- [Test 预测](outputs/exp013_xgboost_depthwise_groupa_test.npy)
+- [结构化结果 JSON](multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json)
+
+分组零交集断言、预测数组长度、概率范围及指标一致性检查全部通过。未修改共享代码或其他实验文件。
+tokens used
+39,018
+## 实验报告 · exp013_xgboost_depthwise_groupa
+
+**运行成功，过拟合门禁通过。** 共拟合 45 次，耗时 53.69 秒，退出码 0。
+
+最终采用 V3 + D2（depth=4）配置，5 个随机种子平均。
+
+| 指标 | 最终结果 | 判定 |
+|---|---:|---|
+| OOF Accuracy | 0.81537 | 未达 0.8165 |
+| OOF LogLoss | 0.37975 | — |
+| Train Accuracy | 0.85937 | — |
+| Train-Val Gap | 0.04400 | ✅ 通过 |
+| Fold Mean ± Std | 0.81537 ± 0.00717 | — |
+| Deck G Accuracy | 0.71551 | ✅ 达标 |
+| 边界带 Accuracy | 0.56021 | — |
+| 与 exp006 相关度 | 0.99656 | 未达 ≤0.993 |
+| Test 正类率 | 0.51134 | — |
+
+**关键发现**
+
+- V3 相比 V1 的单种子 OOF 准确率提升 0.173 个百分点，验证了消费结构与折内频次特征的价值。
+- D2 单种子准确率达到 0.81675，五种子平均后降至 0.81537，但 LogLoss 改善。
+- 与 exp006 仍高度相关，去同质化目标未达成。
+- 按提案实际列名计算，三个视图分别为 31、38、40 维，均比提案标注少一维，已在 JSON 中注明。
+
+**产物已落盘并通过独立复核**
+
+- [实验脚本](src/exp013_xgboost_depthwise_groupa.py)
+- [OOF 预测](outputs/exp013_xgboost_depthwise_groupa_oof.npy)
+- [Test 预测](outputs/exp013_xgboost_depthwise_groupa_test.npy)
+- [结构化结果 JSON](multi_agent/state/round_3_exp013_xgboost_depthwise_groupa_result.json)
+
+分组零交集断言、预测数组长度、概率范围及指标一致性检查全部通过。未修改共享代码或其他实验文件。

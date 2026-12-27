@@ -1,0 +1,32 @@
+=== ROLE: round1_evaluator | MODEL: gemini-4-neon-high ===
+
+独立 OOF 复算、相关性矩阵分析、严格折内集成评测及 `submissions/round_1_ensemble.csv` 的 5 项 Sanity Check 均已完成，正在等待并行静态代码泄漏审计子 Agent 返回最终核查结果，随后立即更新 `experiments.md` 与 `multi_agent/state/round_1_eval.json`。
+已完成第 1 轮实验的独立交叉验证复核、静态代码与数据泄漏审计、过拟合诊断及多模型集成评测，所有结果已更新至 [experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md) 与 [round_1_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_1_eval.json)，最优合规融合结果已保存并通过全部 5 项 Sanity Check 至 [round_1_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_1_ensemble.csv)。
+
+### 1. 代码与数据泄漏审计（含并行静态审计核验）
+- **零数据泄漏 100% 通过**：[exp006_lgbm_reg_spatial.py](file:///home/yifeng/projects/spaceship-titanic/src/exp006_lgbm_reg_spatial.py)、[exp007_catboost_oblivious.py](file:///home/yifeng/projects/spaceship-titanic/src/exp007_catboost_oblivious.py)、[exp008_xgboost_depthwise_logspend.py](file:///home/yifeng/projects/spaceship-titanic/src/exp008_xgboost_depthwise_logspend.py) 均严格使用 `StratifiedGroupKFold(5, shuffle=True, random_state=42)` 按 `Group` 切分并校验无重叠，所有有状态特征（`CabinNumRelInDeck`、类别词表、CatBoost Ordered CTR）均严格折内拟合，线程数均显式 `<= 4`（无 `n_jobs=-1`），共享文件（[cv_framework.py](file:///home/yifeng/projects/spaceship-titanic/src/cv_framework.py)、[features.py](file:///home/yifeng/projects/spaceship-titanic/src/features.py)）未被篡改。
+- **过拟合门禁（`train_val_gap <= 0.055`）告警**：`exp006` (`0.04889`) 与 `exp008` (`0.04104`) 通过；**`exp007` (`0.05850`) 略超 `0.055` 门禁（`+0.00350`）**，虽较 `exp005c` (`0.06799`) 下降近 1pp，但第 2 轮需进一步加强正则。
+
+### 2. 独立 OOF 复算与子集表现（与结果 JSON 误差 `< 5e-7`）
+
+| 模型 | OOF Acc | vs exp005c | OOF LogLoss | Fold Std | Train-Val Gap | Earth/Deck G (n=2559) | 0.35-0.65 边界带 (n=1910) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp005c` (LGBM Base) | 0.81525 | +0.00000 | 0.37622 | 0.00653 | 0.06799 | 0.71004 | 0.55340 |
+| `exp006` (LGBM Reg) | 0.81456 | -0.00069 | 0.37783 | 0.00770 | **0.04889** | **0.71083** (+0.00078) | 0.55497 |
+| **`exp007` (CatBoost)** | **0.81698** | **+0.00173** | **0.37368** | 0.00719 | 0.05850 (超限) | 0.71043 (+0.00039) | **0.56440** |
+| `exp008` (XGBoost) | 0.81192 | -0.00334 | 0.38140 | 0.00854 | **0.04104** | 0.70731 (-0.00274) | 0.54503 |
+| **`round_1_ensemble`** | **0.81940** | **+0.00414** | **0.37134** | **0.00594** | — | **0.71512** (+0.00508) | **0.57330** (+1.99pp) |
+
+### 3. 多样性诊断与严格折内集成结论
+- **核心多样性发现**：`exp006` 与 `exp008` OOF 概率 Pearson 相关高达 **`0.9974`**（Deck G 上 `0.9969`，预测分歧仅 `2.06%`），因单调 `log1p` 未改变树分裂结构且 `exp008` 偏欠拟合；真正互补信号主要来自 **`exp007` (CatBoost)** 与 **LightGBM (`exp005c` / `exp006`)**（`exp005c` vs `exp007` 相关 `0.9829`，Deck G 上 `0.9676`，分歧 `5.86%`）。
+- **最优合规融合**：对 4 个合规核心模型采用**严格折内非负 Ridge Stacking（`alpha=10.0, positive=True`）**，折均权重 `exp007: 0.4816`、`exp005c: 0.3572`、`exp006: 0.1496`、`exp008: 0.0168`（零负权重风险、各折权重标准差 `<= 0.028`、截距 `-0.0005`）：
+  - **OOF Accuracy = `0.81940`**（严格超越全部单模型，vs `exp005c` `+0.00414`，vs 最强单模型 `exp007` `+0.00242`，已越过 `0.8180` 目标线）；
+  - **OOF LogLoss = `0.37134`**（全面最优，较 `exp005c` 降 `-0.00487`），**Fold Std = `0.00594`**（低于全部单模型）；
+  - **Earth/Deck G 提升至 `0.71512`**（其中最难的 `Deck G & CryoSleep=True` 升至 `0.66222`），预测正类比例 `0.5148`（较 `exp005c` 的 `0.5207` 更贴近训练集 `0.5036`）。
+  - *注*：`In-Fold LogReg (Logit, C=0.05)` 虽达 `0.81963`，但对高共线的 `exp008` 赋负权重 `-0.1925` 且拉高 `TestPos%` 至 `0.5205`，为防线上方差放大未选用。
+
+### 4. 第 2 轮核心建议
+1. **收紧 CatBoost 正则**：降低 `depth` 至 `5` 或提高 `l2_leaf_reg`（15–20），将 `train_val_gap` 压至 `<= 0.055` 同时保住/提升 `0.817+` 单模精度。
+2. **重调 XGBoost 并打破与 LGBM 共线**：适度放宽 `max_depth`/`min_child_weight`/`gamma`，避免过强正则导致欠拟合和 `0.9974` 同质化。
+3. **引入真正非树模型家族**：构建严格折内缩放/编码的 `MLPClassifier` 或 `Spline + LogisticRegression`，注入低相关（目标 `r < 0.96`）非树多样性，减少集成对高 Gap 模型 `exp005c` 的依赖。
+4. **定向攻克 Earth/Deck G（尤其是 `CryoSleep=True`）**：受控消融纯 `X`-only 同组上下文特征（如 `GroupCryoRate`、`GroupMeanAge`、`GroupHasSpender`）。

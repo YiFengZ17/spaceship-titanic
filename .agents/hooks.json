@@ -1,0 +1,17 @@
+{
+  "cpu-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command|run_shell_command|bash|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/cpu_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

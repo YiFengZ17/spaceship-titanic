@@ -1,0 +1,668 @@
+{
+  "round": 2,
+  "evaluator": "Evaluation Agent (Neon)",
+  "reference_baseline": {
+    "exp_id": "exp005c_plus_spend_ratio",
+    "oof_acc": 0.815254,
+    "oof_logloss": 0.376217,
+    "train_acc": 0.883239,
+    "train_val_gap": 0.067986,
+    "fold_mean": 0.815253,
+    "fold_std": 0.006534,
+    "deck_g_acc": 0.710043,
+    "deck_g_cryo_acc": 0.658519,
+    "earth_acc": 0.738105,
+    "boundary_035_065_acc": 0.553403,
+    "test_pos_rate": 0.520692,
+    "public_lb": 0.80383
+  },
+  "leakage_audit": {
+    "exp009_catboost_reg_groupctx": {
+      "passed": false,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": false,
+      "artifacts_present": false,
+      "overfitting_gate_passed": null,
+      "issues": [
+        "[EXECUTION_TIMEOUT_MISSING_ARTIFACTS] Experiment agent hit 420s print timeout (DEADLINE_EXCEEDED after 5m3s script runtime) and was terminated mid-Stage 1 LOO. Required artifacts outputs/exp009_catboost_reg_groupctx_{oof,test}.npy and multi_agent/state/round_2_exp009_catboost_reg_groupctx_result.json do NOT exist.",
+        "[COMPUTE_BUDGET_BLOAT] Script scheduled up to ~250 sequential CatBoost fits (4 base + 6 LOO + up to 5 LOO2 x 2 seeds + 5 reg scans x 3 seeds + 5 final seeds x 5 folds, each up to 3500 trees), guaranteeing timeout inside a 420s worker budget. Static code itself is 100% leakage-free and thread-compliant (thread_count=4, OMP/BLAS=4, SGKF(5,42) with group assert, separate train/test X-only group aggregation after zero-overlap assert).",
+        "[OOF_SELECTION_BIAS_NOTE] Double-LOO greedy feature pruning (up to 15 feature sets) + 5 hyperparam scans directly on outer 5-fold OOF risks mild selection optimism; trim to a compact 3-4 candidate ablation in Round 3."
+      ]
+    },
+    "exp010_xgboost_diverse_groupctx": {
+      "passed": true,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": true,
+      "artifacts_present": true,
+      "overfitting_gate_passed": true,
+      "issues": [
+        "[DIVERSITY_AND_SELECTOR_WARNING] Zero data leakage and 100% code/thread/CV/overfitting-gate compliant (train_val_gap=0.054412 <= 0.055, exact JSON/OOF reproducibility verified to 0.0e+00). However, Stage 1 feature selection fell back strictly to lowest LogLoss when no candidate met r006 < 0.990, discarding ALL spend-structure/group-context/freq features (including B2c_core_ctx_freq which reached OOF Acc=0.816634, Deck G=0.715123, Deck G Cryo=0.661481) and reverting to 29-feature B0_spatial_age. Combined with Stage 2 choosing lossguide(max_leaves=20), exp010 became a leaf-wise clone of exp006 with Pearson r=0.99848 (0.99765 on Deck G, 1.63% disagreement), failing Round 2 targets (OOF Acc >= 0.8155 and r006 < 0.990).",
+        "[MINOR_WRAPPER_TIMEOUT] Agent hit 420s print timeout just after Python script finished writing all 3 valid artifacts; independent verification confirmed complete, finite, in-[0,1] arrays matching result JSON identically."
+      ]
+    },
+    "exp011_nontree_mlp_spline": {
+      "passed": false,
+      "code_leakage_free": true,
+      "cv_split_compliant": true,
+      "target_leakage_free": true,
+      "feature_transform_in_fold": true,
+      "thread_limit_compliant": true,
+      "shared_files_untouched": true,
+      "execution_completed": false,
+      "artifacts_present": false,
+      "overfitting_gate_passed": null,
+      "issues": [
+        "[EXECUTION_TIMEOUT_MISSING_ARTIFACTS] Experiment agent hit 420s print timeout (DEADLINE_EXCEEDED after 4m55s script runtime) and was terminated mid-Stage 2 MLP alpha scan. Required artifacts outputs/exp011_nontree_mlp_spline_{oof,test}.npy and multi_agent/state/round_2_exp011_nontree_mlp_spline_result.json do NOT exist.",
+        "[COMPUTE_BUDGET_BLOAT] Script scheduled ~160 sequential CPU MLPClassifier fits (40 in Stage 1 + 120 in Stage 2 across 3 alpha scales x 8 seeds x 5 folds) plus 45 LogisticRegression fits inside a single 420s timeout. Static code is 100% leakage-free and thread-compliant (OMP/BLAS=4, SGKF(5,42) with group assert, strictly in-fold Imputer/QuantileTransformer/SplineTransformer/OHE, inner 3-fold SGKF C tuning, internal early_stopping validation_fraction=0.12).",
+        "[MINOR_PREPROC_NOTE] When use_group_ctx=True, OtherTotalSpendLog receives a redundant second np.log1p inside _log1p_preserve_nan before QuantileTransformer (rank-invariant, zero leakage, harmless but should be cleaned up)."
+      ]
+    },
+    "shared_files_integrity": {
+      "passed": true,
+      "files_checked": [
+        "src/cv_framework.py",
+        "src/features.py",
+        "experiments.md"
+      ],
+      "issues": [],
+      "notes": "Verified via mtime timestamps prior to evaluator edits: src/cv_framework.py (20:22:13), src/features.py (20:24:37), experiments.md (20:51:44) were 100% untouched by Round 2 experiment agents."
+    }
+  },
+  "verified_experiments": {
+    "exp005c_plus_spend_ratio": {
+      "round": 0,
+      "model_family": "lightgbm",
+      "oof_acc": 0.815254,
+      "oof_logloss": 0.376217,
+      "oof_brier": 0.122579,
+      "train_acc": 0.883239,
+      "train_val_gap": 0.067986,
+      "overfitting_gate_passed": false,
+      "fold_mean": 0.815253,
+      "fold_std": 0.006534,
+      "deck_g_acc": 0.710043,
+      "deck_g_cryo_acc": 0.658519,
+      "delta_deck_g_vs_exp005c": 0.0,
+      "earth_acc": 0.738105,
+      "boundary_035_065_acc": 0.553403,
+      "delta_vs_exp005c": 0.0,
+      "delta_logloss_vs_exp005c": 0.0,
+      "test_pos_rate": 0.520692,
+      "json_repro_verified": true
+    },
+    "exp006_lgbm_reg_spatial": {
+      "round": 1,
+      "model_family": "lightgbm",
+      "oof_acc": 0.814563,
+      "oof_logloss": 0.377831,
+      "train_acc": 0.863453,
+      "train_val_gap": 0.04889,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.814562,
+      "fold_std": 0.007702,
+      "fold_scores": [
+        0.812536,
+        0.829212,
+        0.813686,
+        0.806674,
+        0.810702
+      ],
+      "deck_g_acc": 0.710825,
+      "deck_g_cryo_acc": 0.656296,
+      "delta_deck_g_vs_exp005c": 0.000782,
+      "earth_acc": 0.737893,
+      "boundary_035_065_acc": 0.554974,
+      "delta_vs_exp005c": -0.00069,
+      "delta_logloss_vs_exp005c": 0.001614,
+      "test_pos_rate": 0.509469,
+      "json_repro_verified": true
+    },
+    "exp007_catboost_oblivious": {
+      "round": 1,
+      "model_family": "catboost",
+      "oof_acc": 0.816979,
+      "oof_logloss": 0.373676,
+      "train_acc": 0.875474,
+      "train_val_gap": 0.058495,
+      "overfitting_gate_passed": false,
+      "fold_mean": 0.816978,
+      "fold_std": 0.007192,
+      "fold_scores": [
+        0.813111,
+        0.825762,
+        0.822887,
+        0.817606,
+        0.805524
+      ],
+      "deck_g_acc": 0.710434,
+      "deck_g_cryo_acc": 0.653333,
+      "delta_deck_g_vs_exp005c": 0.000391,
+      "earth_acc": 0.741716,
+      "boundary_035_065_acc": 0.564398,
+      "delta_vs_exp005c": 0.001726,
+      "delta_logloss_vs_exp005c": -0.002541,
+      "test_pos_rate": 0.509002,
+      "json_repro_verified": true
+    },
+    "exp008_xgboost_depthwise_logspend": {
+      "round": 1,
+      "model_family": "xgboost",
+      "oof_acc": 0.811918,
+      "oof_logloss": 0.3814,
+      "train_acc": 0.852956,
+      "train_val_gap": 0.041039,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.811916,
+      "fold_std": 0.008544,
+      "fold_scores": [
+        0.812536,
+        0.826337,
+        0.814261,
+        0.803222,
+        0.803222
+      ],
+      "deck_g_acc": 0.707308,
+      "deck_g_cryo_acc": 0.651111,
+      "delta_deck_g_vs_exp005c": -0.002735,
+      "earth_acc": 0.735344,
+      "boundary_035_065_acc": 0.545026,
+      "delta_vs_exp005c": -0.003336,
+      "delta_logloss_vs_exp005c": 0.005183,
+      "test_pos_rate": 0.510638,
+      "json_repro_verified": true
+    },
+    "exp010_xgboost_diverse_groupctx": {
+      "round": 2,
+      "model_family": "xgboost",
+      "oof_acc": 0.814563,
+      "oof_logloss": 0.377917,
+      "train_acc": 0.868975,
+      "train_val_gap": 0.054412,
+      "overfitting_gate_passed": true,
+      "fold_mean": 0.814562,
+      "fold_std": 0.008403,
+      "fold_scores": [
+        0.812536,
+        0.829212,
+        0.817711,
+        0.806674,
+        0.806674
+      ],
+      "deck_g_acc": 0.709652,
+      "deck_g_cryo_acc": 0.653333,
+      "delta_deck_g_vs_exp005c": -0.000391,
+      "earth_acc": 0.73853,
+      "boundary_035_065_acc": 0.55445,
+      "delta_vs_exp005c": -0.00069,
+      "delta_logloss_vs_exp005c": 0.0017,
+      "test_pos_rate": 0.509703,
+      "oof_corr_vs_exp006": 0.998476,
+      "oof_corr_vs_exp007": 0.989947,
+      "json_repro_verified": true
+    }
+  },
+  "unverified_failed_experiments": {
+    "exp009_catboost_reg_groupctx": {
+      "round": 2,
+      "model_family": "catboost",
+      "status": "timeout_no_artifacts",
+      "partial_log_evidence": {
+        "S0_R1_base_2seed": {
+          "oof_acc": 0.81629,
+          "oof_logloss": 0.37519,
+          "train_val_gap": 0.04995,
+          "deck_g_acc": 0.71082,
+          "deck_g_cryo_acc": 0.65556
+        },
+        "S1_plus_GroupA_2seed": {
+          "added_features": [
+            "GroupNumChildren",
+            "GroupHasAdult",
+            "FineAgeStage"
+          ],
+          "oof_acc": 0.82009,
+          "oof_logloss": 0.3744,
+          "train_val_gap": 0.04285,
+          "deck_g_acc": 0.72138,
+          "deck_g_cryo_acc": 0.67333
+        },
+        "S2_plus_GroupB_2seed": {
+          "oof_acc": 0.81847,
+          "oof_logloss": 0.37621,
+          "train_val_gap": 0.05082,
+          "deck_g_acc": 0.71551,
+          "deck_g_cryo_acc": 0.65926
+        },
+        "S3_plus_All6_2seed": {
+          "oof_acc": 0.81951,
+          "oof_logloss": 0.37508,
+          "train_val_gap": 0.04394,
+          "deck_g_acc": 0.7202,
+          "deck_g_cryo_acc": 0.67111
+        }
+      },
+      "note": "Unverified because OOF/Test arrays were never saved before 420s timeout, but partial stdout proves S1_plus_GroupA (depth=5, l2=20, max_ctr=2 + GroupNumChildren/GroupHasAdult/FineAgeStage) is a major breakthrough: single-model OOF Acc ~0.8201 with gap ~0.0429 (<< 0.055) and Deck G +1.06pp!"
+    },
+    "exp011_nontree_mlp_spline": {
+      "round": 2,
+      "model_family": "mlp",
+      "status": "timeout_no_artifacts",
+      "partial_log_evidence": {
+        "stage1_mlp4s_no_group_ctx": {
+          "oof_acc": 0.80674,
+          "oof_logloss": 0.39635,
+          "deck_g_acc": 0.70066
+        },
+        "stage1_mlp4s_with_group_ctx": {
+          "oof_acc": 0.81088,
+          "oof_logloss": 0.39801,
+          "deck_g_acc": 0.70457
+        },
+        "stage2_spline_logreg": {
+          "oof_acc": 0.79524,
+          "oof_logloss": 0.43678,
+          "train_val_gap": 0.00716,
+          "oof_corr_vs_exp006": 0.9352,
+          "oof_corr_vs_exp007": 0.9293
+        },
+        "stage2_mlp8s_alpha06_no_ctx": {
+          "oof_acc": 0.80789,
+          "oof_logloss": 0.39352,
+          "train_val_gap": 0.03014,
+          "oof_corr_vs_exp006": 0.9757,
+          "oof_corr_vs_exp007": 0.9733
+        }
+      },
+      "note": "Unverified because OOF/Test arrays were never saved before 420s timeout. Confirmed genuine non-tree diversity (MLP r~0.973-0.976, Spline-LogReg r~0.929-0.935 vs GBDTs) and very low overfitting gap (0.030)."
+    }
+  },
+  "diversity_analysis": {
+    "core_5_pearson_corr": {
+      "exp005c_plus_spend_ratio": {
+        "exp005c_plus_spend_ratio": 1.0,
+        "exp006_lgbm_reg_spatial": 0.9843,
+        "exp007_catboost_oblivious": 0.98286,
+        "exp008_xgboost_depthwise_logspend": 0.98178,
+        "exp010_xgboost_diverse_groupctx": 0.98491
+      },
+      "exp006_lgbm_reg_spatial": {
+        "exp005c_plus_spend_ratio": 0.9843,
+        "exp006_lgbm_reg_spatial": 1.0,
+        "exp007_catboost_oblivious": 0.99015,
+        "exp008_xgboost_depthwise_logspend": 0.9974,
+        "exp010_xgboost_diverse_groupctx": 0.99848
+      },
+      "exp007_catboost_oblivious": {
+        "exp005c_plus_spend_ratio": 0.98286,
+        "exp006_lgbm_reg_spatial": 0.99015,
+        "exp007_catboost_oblivious": 1.0,
+        "exp008_xgboost_depthwise_logspend": 0.98887,
+        "exp010_xgboost_diverse_groupctx": 0.98995
+      },
+      "exp008_xgboost_depthwise_logspend": {
+        "exp005c_plus_spend_ratio": 0.98178,
+        "exp006_lgbm_reg_spatial": 0.9974,
+        "exp007_catboost_oblivious": 0.98887,
+        "exp008_xgboost_depthwise_logspend": 1.0,
+        "exp010_xgboost_diverse_groupctx": 0.99767
+      },
+      "exp010_xgboost_diverse_groupctx": {
+        "exp005c_plus_spend_ratio": 0.98491,
+        "exp006_lgbm_reg_spatial": 0.99848,
+        "exp007_catboost_oblivious": 0.98995,
+        "exp008_xgboost_depthwise_logspend": 0.99767,
+        "exp010_xgboost_diverse_groupctx": 1.0
+      }
+    },
+    "core_5_deck_g_pearson_corr": {
+      "exp005c_vs_exp007": 0.96759,
+      "exp005c_vs_exp008": 0.97117,
+      "exp005c_vs_exp006": 0.97502,
+      "exp005c_vs_exp010": 0.9764,
+      "exp007_vs_exp008": 0.97778,
+      "exp007_vs_exp010": 0.97943,
+      "exp006_vs_exp007": 0.98,
+      "exp008_vs_exp010": 0.99584,
+      "exp006_vs_exp008": 0.99691,
+      "exp006_vs_exp010": 0.99765
+    },
+    "core_5_prediction_disagreement_pct": {
+      "exp005c_vs_exp007": 5.86,
+      "exp005c_vs_exp008": 5.65,
+      "exp005c_vs_exp006": 5.18,
+      "exp005c_vs_exp010": 5.13,
+      "exp007_vs_exp008": 4.69,
+      "exp006_vs_exp007": 4.15,
+      "exp007_vs_exp010": 4.08,
+      "exp008_vs_exp010": 2.2,
+      "exp006_vs_exp008": 2.06,
+      "exp006_vs_exp010": 1.63
+    },
+    "key_finding": "exp010 (XGBoost lossguide on B0 29 features) is 0.99848 correlated with exp006 (LGBM Reg, 0.99765 on Deck G, only 1.63% disagreement) and 0.99767 with exp008 — even more collinear than Round 1 exp008 (0.99740). Without completed exp009 (regularized CatBoost + GroupA) and exp011 (Non-Tree MLP/Spline), the verified compliant pool (exp006+exp008+exp010) lacks both CatBoost and non-tree diversity."
+  },
+  "ensemble_results": [
+    {
+      "method": "R1_WinnerRef (005c+006+007+008) | In-Fold Non-Negative Ridge (alpha=10.0, positive=True) [STANDING BEST]",
+      "selected": true,
+      "round_origin": 1,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.357235,
+        "exp006_lgbm_reg_spatial": 0.149572,
+        "exp007_catboost_oblivious": 0.481631,
+        "exp008_xgboost_depthwise_logspend": 0.016826,
+        "intercept": -0.000528,
+        "max_weight_fold_std": 0.02746
+      },
+      "oof_acc": 0.819395,
+      "oof_logloss": 0.371344,
+      "fold_std": 0.005936,
+      "deck_g_acc": 0.715123,
+      "deck_g_cryo_acc": 0.662222,
+      "boundary_035_065_acc": 0.573298,
+      "test_pos_rate": 0.514847,
+      "submission_path": "submissions/round_1_ensemble.csv",
+      "sanity_check_passed": true,
+      "notes": "Retained as standing best verified submission because no compliant non-negative Round 2 ensemble surpassed its OOF Accuracy (0.819395) and Deck G Accuracy (0.715123). Re-verified all 5 Sanity Checks passed."
+    },
+    {
+      "method": "All5Core (005c+006+007+008+010) | In-Fold Non-Negative Ridge (alpha=1.0, positive=True)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.3718,
+        "exp006_lgbm_reg_spatial": 0.0177,
+        "exp007_catboost_oblivious": 0.5794,
+        "exp008_xgboost_depthwise_logspend": 0.0,
+        "exp010_xgboost_diverse_groupctx": 0.0405
+      },
+      "oof_acc": 0.81905,
+      "oof_logloss": 0.370886,
+      "fold_std": 0.005904,
+      "deck_g_acc": 0.714342,
+      "test_pos_rate": 0.5151,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Best Round 2 non-negative ensemble (replaces exp008 with exp010 and slightly lowers LogLoss to 0.370886), but OOF Acc (0.819050) and Deck G (0.714342) trail Round 1 winner (0.819395 / 0.715123) and remains heavily reliant on exp005c+exp007 (95% combined weight)."
+    },
+    {
+      "method": "Core4_R2 / All5Core (005c+006+007+010) | In-Fold Non-Negative Ridge (alpha=10.0, positive=True)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.338198,
+        "exp006_lgbm_reg_spatial": 0.092063,
+        "exp007_catboost_oblivious": 0.457139,
+        "exp010_xgboost_diverse_groupctx": 0.118028,
+        "intercept": -0.000699,
+        "max_weight_fold_std": 0.027815
+      },
+      "oof_acc": 0.81859,
+      "oof_logloss": 0.371416,
+      "fold_std": 0.00576,
+      "deck_g_acc": 0.713951,
+      "deck_g_cryo_acc": 0.659259,
+      "boundary_035_065_acc": 0.569634,
+      "test_pos_rate": 0.513912,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "Core4_R2 (005c+006+007+010) | In-Fold Non-Negative Logit L2 Stacking (w>=0)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.3592,
+        "exp006_lgbm_reg_spatial": 0.1248,
+        "exp007_catboost_oblivious": 0.4323,
+        "exp010_xgboost_diverse_groupctx": 0.1096,
+        "intercept": 0.0208
+      },
+      "oof_acc": 0.81882,
+      "oof_logloss": 0.371823,
+      "fold_std": 0.00585,
+      "deck_g_acc": 0.716295,
+      "test_pos_rate": 0.5186,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "Top3_R2 (005c+007+010) | In-Fold Simplex LogLoss Blend (logit space, w>=0, sum=1)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp007_catboost_oblivious",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.374919,
+        "exp007_catboost_oblivious": 0.44813,
+        "exp010_xgboost_diverse_groupctx": 0.17695
+      },
+      "oof_acc": 0.81859,
+      "oof_logloss": 0.37184,
+      "fold_std": 0.004995,
+      "deck_g_acc": 0.713169,
+      "test_pos_rate": 0.51321,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "Core4_R2 (005c+006+007+010) | Equal-Weight Prob Average",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.25,
+        "exp006_lgbm_reg_spatial": 0.25,
+        "exp007_catboost_oblivious": 0.25,
+        "exp010_xgboost_diverse_groupctx": 0.25
+      },
+      "oof_acc": 0.817094,
+      "oof_logloss": 0.373239,
+      "fold_std": 0.005051,
+      "deck_g_acc": 0.71356,
+      "test_pos_rate": 0.512275,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "Core4_R2 (005c+006+007+010) | In-Fold Rank Average",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.25,
+        "exp006_lgbm_reg_spatial": 0.25,
+        "exp007_catboost_oblivious": 0.25,
+        "exp010_xgboost_diverse_groupctx": 0.25
+      },
+      "oof_acc": 0.817324,
+      "oof_logloss": 0.407752,
+      "fold_std": 0.005514,
+      "deck_g_acc": 0.714732,
+      "test_pos_rate": 0.509469,
+      "submission_path": null,
+      "sanity_check_passed": null
+    },
+    {
+      "method": "R1R2_All4 No-exp005c (006+007+008+010) | In-Fold Non-Negative Ridge (alpha=10.0, positive=True)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp006_lgbm_reg_spatial": 0.1419,
+        "exp007_catboost_oblivious": 0.6299,
+        "exp008_xgboost_depthwise_logspend": 0.0238,
+        "exp010_xgboost_diverse_groupctx": 0.2063
+      },
+      "oof_acc": 0.816634,
+      "oof_logloss": 0.373419,
+      "fold_std": 0.00571,
+      "deck_g_acc": 0.711997,
+      "test_pos_rate": 0.510872,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Still below single exp007 (0.816979) on OOF Acc when exp005c is excluded."
+    },
+    {
+      "method": "Compliant3 Only (gap<=0.055: 006+008+010) | In-Fold Inverse-LogLoss",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp006_lgbm_reg_spatial",
+        "exp008_xgboost_depthwise_logspend",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp006_lgbm_reg_spatial": 0.334431,
+        "exp008_xgboost_depthwise_logspend": 0.331222,
+        "exp010_xgboost_diverse_groupctx": 0.334347
+      },
+      "oof_acc": 0.815254,
+      "oof_logloss": 0.37852,
+      "fold_std": 0.00754,
+      "deck_g_acc": 0.710825,
+      "test_pos_rate": 0.512041,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "notes": "Strict gap<=0.055 compliant-only pool fails Round 2 target (>=0.8195) by -0.00425 because exp009 (CatBoost) and exp011 (Non-Tree MLP) timed out and exp006/008/010 are 0.9974-0.9985 collinear."
+    },
+    {
+      "method": "All5Core (005c+006+007+008+010) | [REJECTED PER L006] Unconstrained LogReg Stacking (logit, C=0.05)",
+      "selected": false,
+      "round_origin": 2,
+      "models": [
+        "exp005c_plus_spend_ratio",
+        "exp006_lgbm_reg_spatial",
+        "exp007_catboost_oblivious",
+        "exp008_xgboost_depthwise_logspend",
+        "exp010_xgboost_diverse_groupctx"
+      ],
+      "weights": {
+        "exp005c_plus_spend_ratio": 0.396013,
+        "exp006_lgbm_reg_spatial": 0.169104,
+        "exp007_catboost_oblivious": 0.57255,
+        "exp008_xgboost_depthwise_logspend": -0.246381,
+        "exp010_xgboost_diverse_groupctx": 0.138946,
+        "intercept": 0.027714
+      },
+      "oof_acc": 0.819855,
+      "oof_logloss": 0.37123,
+      "fold_std": 0.0062,
+      "deck_g_acc": 0.717468,
+      "test_pos_rate": 0.520458,
+      "submission_path": null,
+      "sanity_check_passed": null,
+      "rejection_note": "Strictly rejected per L006: exploits 0.9974-0.9985 collinearity via severe negative weight on exp008 (-0.246381) and positive intercept drift (+0.027714, pushing test_pos_rate to 0.5205)."
+    }
+  ],
+  "best_single_oof": {
+    "exp_id": "exp007_catboost_oblivious",
+    "round": 1,
+    "model_family": "catboost",
+    "oof_acc": 0.816979,
+    "oof_logloss": 0.373676,
+    "fold_std": 0.007192,
+    "train_val_gap": 0.058495,
+    "overfitting_gate_passed": false,
+    "deck_g_acc": 0.710434
+  },
+  "best_round_2_single_oof": {
+    "exp_id": "exp010_xgboost_diverse_groupctx",
+    "round": 2,
+    "model_family": "xgboost",
+    "oof_acc": 0.814563,
+    "oof_logloss": 0.377917,
+    "fold_std": 0.008403,
+    "train_val_gap": 0.054412,
+    "overfitting_gate_passed": true,
+    "deck_g_acc": 0.709652
+  },
+  "best_ensemble_oof": {
+    "method": "R1_WinnerRef (005c+006+007+008) | In-Fold Non-Negative Ridge (alpha=10.0, positive=True) [STANDING BEST]",
+    "round_origin": 1,
+    "oof_acc": 0.819395,
+    "oof_logloss": 0.371344,
+    "fold_std": 0.005936,
+    "deck_g_acc": 0.715123,
+    "test_pos_rate": 0.514847,
+    "submission_path": "submissions/round_1_ensemble.csv",
+    "sanity_check_passed": true,
+    "improved_in_round_2": false
+  },
+  "best_round_2_ensemble_oof": {
+    "method": "All5Core (005c+006+007+008+010) | In-Fold Non-Negative Ridge (alpha=1.0, positive=True)",
+    "oof_acc": 0.81905,
+    "oof_logloss": 0.370886,
+    "fold_std": 0.005904,
+    "deck_g_acc": 0.714342,
+    "test_pos_rate": 0.5151,
+    "submission_path": null,
+    "sanity_check_passed": null,
+    "best_compliant_only_pool_oof_acc": 0.815254
+  },
+  "issues_found": [
+    "[CRITICAL_TIMEOUT] Two of three Round 2 experiments (exp009_catboost_reg_groupctx and exp011_nontree_mlp_spline) were killed by the 420s CLI print timeout (DEADLINE_EXCEEDED) and produced ZERO OOF/Test/JSON artifacts. Root cause: both scripts packed massive multi-stage nested grids (~250 CatBoost fits in exp009; ~160 CPU MLP fits + 45 LogReg fits in exp011) into a single sequential script without runtime budgeting.",
+    "[CRITICAL_LOST_BREAKTHROUGH] exp009 partial stdout (task-27.log) before timeout revealed a massive, clean, zero-leakage breakthrough in Stage 1: adding just 3 GroupA X-only features (GroupNumChildren, GroupHasAdult, FineAgeStage) to regularized CatBoost (depth=5, l2=20, max_ctr=2) jumped single-model OOF Acc to 0.82009 (+0.00380 vs R1 base, +0.00484 vs exp005c), dropped train_val_gap to 0.04285 (far below 0.055!), boosted Deck G Acc to 0.72138 (+1.06pp!), and boosted Deck G Cryo Acc to 0.67333 (+1.78pp!) — yet this winning model was never saved because the script subsequently timed out doing 11 redundant LOO/LOO2 fits.",
+    "[DIVERSITY_FAILURE_EXP010] exp010_xgboost_diverse_groupctx passed leakage/gap checks (0.054412 <= 0.055) and improved +0.00265 over exp008, but failed its core Round 2 objective (OOF Acc=0.814563 < 0.8155, r_vs_exp006=0.99848 >> 0.990, Deck G=0.709652 < exp005c). Root cause: Stage 1 selector fell back strictly to lowest LogLoss (0.378525 for B0 vs 0.379174 for B2c_core_ctx_freq, despite B2c achieving OOF Acc=0.816634 / Deck G=0.715123 / Boundary=0.566492), discarding all non-monotonic spend-ratio/group-context features, and Stage 2 picked leaf-wise lossguide(max_leaves=20), cloning LightGBM exp006.",
+    "[ENSEMBLE_REGRESSION_IN_ROUND_2] Because exp009 and exp011 timed out and exp010 is 0.99848 collinear with exp006, NO compliant non-negative Round 2 ensemble surpassed Round 1's winning ensemble (0.819395, LogLoss 0.371344, Deck G 0.715123). The strict gap<=0.055 compliant-only pool (exp006+exp008+exp010) stalled at 0.815254 (LogLoss 0.37852), failing L006 and Round 2 acceptance criteria (pure compliant pool >= 0.8195). Therefore submissions/round_2_ensemble.csv was NOT written, and submissions/round_1_ensemble.csv remains the standing best verified file."
+  ],
+  "recommended_next_steps": [
+    "[P0 - RUNTIME BUDGETING LESSON] Add a mandatory lesson to lessons.json enforcing hard script compute budgets (target runtime <= 120-180s per worker under 420s timeout): cap Stage 1 ablation to <= 3-4 compact candidates (1-2 seeds), cap Stage 2 tuning to <= 3 configs, ban exhaustive LOO/LOO2 loops inside CatBoost/MLP scripts, and checkpoint/save intermediate best artifacts.",
+    "[P0 - IMMEDIATELY RECOVER EXP009 BREAKTHROUGH] Re-run exp009 (as exp012 or slimmed exp009) focused directly on the proven GroupA winner (29 R1 base + GroupNumChildren + GroupHasAdult + FineAgeStage = 32 features; plus at most 1 compact check vs All6) with depth=5, l2_leaf_reg in {18, 22, 26}, max_ctr_complexity=2, and 5-seed final bagging (~30-45 CatBoost fits total, runtime ~60-90s). This alone is projected to deliver a fully compliant (gap ~0.043 <= 0.055) single model at ~0.820+ OOF Acc and ~0.721 Deck G Acc.",
+    "[P1 - FIX EXP010 FEATURE SELECTION & GEOMETRY] Re-run XGBoost (exp010/exp013) explicitly locking in the validated GroupA + non-monotonic spend-structure features (B2c_core_ctx_freq reached 0.816634 Acc / 0.715123 Deck G even before tuning!) using a composite selection criterion (Acc + LogLoss + Deck G + decorrelation), and restrict grow_policy='depthwise' (with lower colsample_bytree=0.50-0.60 or max_cat_to_onehot=4) so XGBoost genuinely diverges from leaf-wise LightGBM (r < 0.990).",
+    "[P1 - SLIM EXP011 NON-TREE MLP/SPLINE] Trim exp011 from 160 CPU MLPs down to ~25-35 fits (runtime <= 120s): keep with_group_ctx (which jumped MLP-4s +0.41pp to 0.81088 Acc / 0.70457 Deck G in Stage 1, and fix the minor double log1p on OtherTotalSpendLog), fix a single strong regularization regime (e.g., alpha_scale=1.0 or compare 2 scales with 4-6 seeds) and save OOF/Test to inject true non-tree diversity (r ~0.97 vs GBDTs, gap ~0.030).",
+    "[P2 - ALSO UPGRADE LGBM WITH GROUPA] Since GroupA (GroupNumChildren, GroupHasAdult, FineAgeStage) produced a +0.38pp global and +1.06pp Deck G leap on regularized CatBoost, consider evaluating the same 3 X-only features on regularized LightGBM (exp006 base) so all 4 compliant model families (LGBM + CatBoost + XGBoost + MLP) share the Deck G breakthrough and cleanly surpass 0.821+ in a pure gap<=0.055 non-negative ensemble without exp005c."
+  ]
+}

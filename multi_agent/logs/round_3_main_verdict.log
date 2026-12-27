@@ -1,0 +1,22 @@
+=== ROLE: round3_main_verdict | CLI: agy | MODEL: gemini-4-neon-high ===
+
+第 3 轮独立验收已完成，结论已写入 [round_3_verdict.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_verdict.json)。
+
+### 验收结论：`deliver = false`（进入 Round 4 最终闭环）
+
+对照 5 项交付硬标准逐项核验（依据 [round_3_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_eval.json)、[round_3_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_brief.json)、[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) 与 [experiments.md](file:///home/yifeng/projects/spaceship-titanic/experiments.md)）：
+
+1. **零数据泄漏审计**：**通过**（`exp012` / `exp013` / `exp014` / `exp015` 及共享文件完整性全员 `passed=true`）。
+2. **多模型家族（>=3）**：**通过**（已建成 4 个完全合规 `train_val_gap <= 0.055` 家族：CatBoost `exp012`、LightGBM `exp015/006`、XGBoost `exp013/010/008`、非树 MLP `exp014`）。
+3. **融合严格高于所有单模型且 `>= 0.8180`**：**未通过（核心阻塞项）**。
+   - 纯合规融合 `All7_Compliant_NoMLP Non-Neg Ridge (alpha=1.0)` 已剔除超限模型 `exp005c`/`exp007` 并全面超越 `round_1_ensemble`（`0.819855` vs `0.819395`，Deck G `0.72372` +0.86pp，LogLoss `0.37379` 优于 `exp012` 的 `0.37617`）；
+   - 但其全局 OOF Accuracy（`0.819855`，最高合规候选 Accuracy-Softmax `0.820775`）**仍低于最佳单模型 `exp012_catboost_reg_groupa`（`0.821120`，差 `-0.001265`）**，未满足“严格高于所有单模型”。
+   - 根因：`exp012` 触发 144s 预算回退至 **1-seed (`[42]`)** 存在单种子选优偏差与偏高 LogLoss（`0.37617`）；同时非 CatBoost 家族落后 `0.45pp~1.48pp`（`exp015` `0.81663`、`exp013` `0.81537` / LL `0.37976`、`exp014` MLP 严重欠拟合至 `0.80628` / LL `0.40675` / `test_pos_rate=0.5254`）。
+4. **有效迭代沉淀（>=2 轮）**：**通过**（已完成 3 轮，沉淀 `L000`–`L016`）。
+5. **最终提交文件**：[round_3_ensemble.csv](file:///home/yifeng/projects/spaceship-titanic/submissions/round_3_ensemble.csv) 已通过全部 5 项 Sanity Check，但因不交付，暂未复制为 `submissions/final_ensemble.csv`。
+
+### Round 4 主攻方向（落实 `L012`–`L016`）
+- **5-Seed 无偏 CatBoost + GroupA**：剥离冗余扫描（`<=25~30 fits`）并按种子粒度增量 checkpoint，压低 LogLoss 至 `<=0.3735`，消除 `exp012` 单种子不对称；
+- **嵌套折内平滑 TE + CabinRegion 补强 LGBM & XGBoost**：在每折 `tr_idx` 内严格 K-Fold 平滑 TE，XGBoost 回归 `max_depth=5` 放弃损毁校准的 `depth=4` 与过严 `r<=0.993`，采用 `>=2~3 seeds` 综合筛选后跑满 5-seed，双双推向 `0.8185~0.8200+`；
+- **修复非树 MLP 欠拟合**：下调 `alpha` 至 `{0.03, 0.08, 0.15}`、恢复 `max_iter=300` 与折内校准，将 OOF Acc 拉升至 `>=0.8130`、LogLoss `<=0.3860`、`test_pos_rate ∈ [0.495, 0.518]`，并统一采用固定 `exp005c` 边界掩码（`n=1910`）；
+- **高效批处理终审融合**：基于全员 `>=5 seeds` 且 `gap <= 0.055` 的 4 家族纯合规池完成严格折内非负融合，实现 OOF Accuracy（冲刺 `>=0.8220`）与 LogLoss 双双严超全部单模型后交付。

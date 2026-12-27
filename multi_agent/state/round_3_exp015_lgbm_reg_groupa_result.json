@@ -1,0 +1,208 @@
+{
+  "exp_id": "exp015_lgbm_reg_groupa",
+  "round": 3,
+  "script_path": "src/exp015_lgbm_reg_groupa.py",
+  "model_family": "lightgbm",
+  "status": "success",
+  "stage": "stage_2",
+  "selected_config": "L3",
+  "seeds": [
+    42,
+    1024,
+    2025,
+    777,
+    9999
+  ],
+  "num_features": 31,
+  "total_fits": 40,
+  "ablation_summary": {
+    "L0": {
+      "train_acc": 0.868658608371703,
+      "oof_acc": 0.815253652363971,
+      "oof_logloss": 0.37694446719105845,
+      "train_val_gap": 0.053404956007731985,
+      "overfitting_gate_passed": true,
+      "fold_scores": [
+        0.816561242093157,
+        0.8292121909143185,
+        0.816561242093157,
+        0.806674338319908,
+        0.8072497123130035
+      ],
+      "fold_train_scores": [
+        0.868996261144665,
+        0.8734541271210814,
+        0.860655737704918,
+        0.8677210639827462,
+        0.8724658519051043
+      ],
+      "fold_mean": 0.815251745146709,
+      "fold_std": 0.008196682839783833,
+      "test_pos_rate": 0.5075987841945289,
+      "oof_corr_vs_exp006": 0.9984075032839191,
+      "deck_g_acc": 0.7170769831965611,
+      "deck_g_corr_vs_exp006": 0.9951206680396741,
+      "deck_g_cryo_acc": 0.6644444444444444,
+      "deck_g_cryo_corr_vs_exp006": 0.9842371298553056,
+      "boundary_035_065_acc": 0.5596858638743456,
+      "boundary_035_065_corr_vs_exp006": 0.9673350705267465
+    },
+    "L1": {
+      "train_acc": 0.8744390610827194,
+      "oof_acc": 0.8151386172782699,
+      "oof_logloss": 0.376769862036952,
+      "train_val_gap": 0.05930044380444954,
+      "overfitting_gate_passed": false,
+      "fold_scores": [
+        0.8148361127084531,
+        0.8292121909143185,
+        0.8136860264519838,
+        0.807825086306099,
+        0.810126582278481
+      ],
+      "fold_train_scores": [
+        0.8727351164797239,
+        0.8743169398907104,
+        0.8712970951970089,
+        0.8740474478792236,
+        0.8797987059669302
+      ],
+      "fold_mean": 0.8151371997318672,
+      "fold_std": 0.0074682691982209245,
+      "test_pos_rate": 0.5064297404722936,
+      "oof_corr_vs_exp006": 0.9981306775299902,
+      "deck_g_acc": 0.7151230949589683,
+      "deck_g_corr_vs_exp006": 0.9945113628573735,
+      "deck_g_cryo_acc": 0.6644444444444444,
+      "deck_g_cryo_corr_vs_exp006": 0.9822601591609214,
+      "boundary_035_065_acc": 0.5575916230366492,
+      "boundary_035_065_corr_vs_exp006": 0.9599730079941926
+    },
+    "L2": {
+      "train_acc": 0.8721095865259784,
+      "oof_acc": 0.814448406764063,
+      "oof_logloss": 0.3777132034121938,
+      "train_val_gap": 0.057661179761915315,
+      "overfitting_gate_passed": false,
+      "fold_scores": [
+        0.8136860264519838,
+        0.8292121909143185,
+        0.821161587119034,
+        0.8014959723820483,
+        0.806674338319908
+      ],
+      "fold_train_scores": [
+        0.860943341961461,
+        0.8771929824561403,
+        0.8727351164797239,
+        0.8749101365923796,
+        0.874766355140187
+      ],
+      "fold_mean": 0.8144460230374586,
+      "fold_std": 0.009917852638933407,
+      "test_pos_rate": 0.5075987841945289,
+      "oof_corr_vs_exp006": 0.9981787926879884,
+      "deck_g_acc": 0.7123876514263384,
+      "deck_g_corr_vs_exp006": 0.9938275130345916,
+      "deck_g_cryo_acc": 0.6592592592592592,
+      "deck_g_cryo_corr_vs_exp006": 0.9797725497608138,
+      "boundary_035_065_acc": 0.5539267015706806,
+      "boundary_035_065_corr_vs_exp006": 0.9606191999343615
+    },
+    "L3": {
+      "train_acc": 0.8699237941762515,
+      "oof_acc": 0.8175543540779938,
+      "oof_logloss": 0.3763626175190886,
+      "train_val_gap": 0.052369440098257725,
+      "overfitting_gate_passed": true,
+      "fold_scores": [
+        0.8182863714778609,
+        0.8292121909143185,
+        0.8177113283496262,
+        0.810126582278481,
+        0.812428078250863
+      ],
+      "fold_train_scores": [
+        0.8661202185792349,
+        0.864969801553063,
+        0.8688524590163934,
+        0.8733285406182603,
+        0.8763479511143063
+      ],
+      "fold_mean": 0.8175529102542299,
+      "fold_std": 0.006601759423613674,
+      "test_pos_rate": 0.5066635492167407,
+      "oof_corr_vs_exp006": 0.9983761174052236,
+      "deck_g_acc": 0.7198124267291911,
+      "deck_g_corr_vs_exp006": 0.9952389802948078,
+      "deck_g_cryo_acc": 0.6681481481481482,
+      "deck_g_cryo_corr_vs_exp006": 0.9843391287366452,
+      "boundary_035_065_acc": 0.5680628272251309,
+      "boundary_035_065_corr_vs_exp006": 0.9654352890767489
+    },
+    "L3_5seed": {
+      "train_acc": 0.8678533288590298,
+      "oof_acc": 0.8166340733923847,
+      "oof_logloss": 0.3762848805009567,
+      "train_val_gap": 0.051219255466645075,
+      "overfitting_gate_passed": true,
+      "fold_scores": [
+        0.8171362852213916,
+        0.8297872340425532,
+        0.8200115008625647,
+        0.8084004602991944,
+        0.807825086306099
+      ],
+      "fold_train_scores": [
+        0.86180615473109,
+        0.8715846994535519,
+        0.8661202185792349,
+        0.8684399712437095,
+        0.8713156002875629
+      ],
+      "fold_mean": 0.8166321133463607,
+      "fold_std": 0.008124721373345209,
+      "test_pos_rate": 0.5066635492167407,
+      "oof_corr_vs_exp006": 0.9989358031969845,
+      "deck_g_acc": 0.7159046502540055,
+      "deck_g_corr_vs_exp006": 0.9963682374668992,
+      "deck_g_cryo_acc": 0.6659259259259259,
+      "deck_g_cryo_corr_vs_exp006": 0.9865937663673336,
+      "boundary_035_065_acc": 0.5638743455497383,
+      "boundary_035_065_corr_vs_exp006": 0.975212656448888
+    }
+  },
+  "oof_path": "outputs/exp015_lgbm_reg_groupa_oof.npy",
+  "test_path": "outputs/exp015_lgbm_reg_groupa_test.npy",
+  "notes": "31 features including GroupA in place of coarse AgeStage. Fold-local deck maxima and category vocabularies. Rank by OOF Acc + Deck G Acc within 0.0015 of best compliant LogLoss. Boundary fixed by exp005c OOF [0.35, 0.65]. L0 uses seed 42 while the historical exp006 reference averages five seeds.",
+  "train_acc": 0.8678533288590298,
+  "oof_acc": 0.8166340733923847,
+  "oof_logloss": 0.3762848805009567,
+  "train_val_gap": 0.051219255466645075,
+  "overfitting_gate_passed": true,
+  "fold_scores": [
+    0.8171362852213916,
+    0.8297872340425532,
+    0.8200115008625647,
+    0.8084004602991944,
+    0.807825086306099
+  ],
+  "fold_train_scores": [
+    0.86180615473109,
+    0.8715846994535519,
+    0.8661202185792349,
+    0.8684399712437095,
+    0.8713156002875629
+  ],
+  "fold_mean": 0.8166321133463607,
+  "fold_std": 0.008124721373345209,
+  "test_pos_rate": 0.5066635492167407,
+  "oof_corr_vs_exp006": 0.9989358031969845,
+  "deck_g_acc": 0.7159046502540055,
+  "deck_g_corr_vs_exp006": 0.9963682374668992,
+  "deck_g_cryo_acc": 0.6659259259259259,
+  "deck_g_cryo_corr_vs_exp006": 0.9865937663673336,
+  "boundary_035_065_acc": 0.5638743455497383,
+  "boundary_035_065_corr_vs_exp006": 0.975212656448888,
+  "runtime_seconds": 33.424
+}

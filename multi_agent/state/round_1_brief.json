@@ -1,0 +1,99 @@
+{
+  "round": 1,
+  "objective": "在统一 5-Fold StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42, groups=Group) 基准上，建立 3 个不同模型家族（强正则化 LightGBM、CatBoost 对称树、XGBoost 正则化 Depth-wise 树）的零泄漏高质量基座模型，重点攻克 exp005c 的过拟合落差（Train-Val Gap 0.068 -> <= 0.055）与 Earth/Deck G 及 0.35-0.65 边界带高方差问题，为多模型集成提供低相关、高泛化、校准良好的 OOF/Test 概率预测，使 Round 1 融合 OOF Accuracy 严格超越全部单模型并冲击最终目标 >= 0.8180（同时为若需进行的 Round 2 Earth/Deck G 深度特征迭代与非树模型多样性补充奠定清晰基线）。",
+  "context_summary": {
+    "current_best_single": {
+      "exp_id": "exp005c_plus_spend_ratio",
+      "oof_acc": 0.81525,
+      "fold_std": 0.00653,
+      "public_lb": 0.80383,
+      "train_val_gap": 0.068,
+      "key_diagnoses": [
+        "Train-Val Acc 落差高达 +0.068，默认 LightGBM (num_leaves=31, 零正则) 在 8693 行小样本上过度记忆 CabinNum 细粒度切分",
+        "Earth / Deck G 贡献总错误的 76.8%，53.1% 的错判集中在 0.35-0.65 不确定边界带",
+        "CV (0.81525) 与 Public LB (0.80383) 存在 0.0114 落差，亟需强正则与跨模型家族方差削减"
+      ]
+    },
+    "environment": {
+      "python": "/home/yifeng/miniconda3/envs/kaggle/bin/python",
+      "installed_packages": {
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "xgboost": "3.2.0",
+        "scikit-learn": "1.9.1",
+        "scipy": "1.17.1"
+      },
+      "unavailable_packages": [
+        "optuna",
+        "torch"
+      ]
+    }
+  },
+  "focus_directions": [
+    {
+      "id": "D1_regularized_lgbm",
+      "model_family": "lightgbm",
+      "title": "强正则化 LightGBM + 抗过拟合空间/边界精简特征",
+      "rationale": "直接对症修复 exp005c 默认 Leaf-wise 树过度记忆 CabinNum 细粒度切分与零正则导致 +6.8% Train-Val 落差的问题，在不牺牲核心判别力的前提下显著压低过拟合与折间方差。",
+      "key_ideas": [
+        "基于 src/features.py 的 exp005c 25 特征（仅调用不修改共享文件），在独立脚本内探索极精简、正交的特征补充（严格 <= 5 个，避免 L001 冗余特征回退）：例如 CabinNum 粗粒度区域分桶/按 Deck 归一化位置以替代细粒度记忆、消费金额 log1p 压缩、以及针对 Earth/Deck G 边界群体的低共线交互（如 Deck_Side 组合、Age 成人/青少年/儿童分段或同组特征汇总，严禁触碰目标列）。",
+        "强正则化树结构与随机性控制：限制 num_leaves (12~20) 与 max_depth (4~6)，显著提升 min_child_samples (40~80)，加入 colsample_bytree (0.65~0.80)、subsample (0.75~0.85, subsample_freq=1)、reg_alpha/reg_lambda 正则，评估 extra_trees=True 或 min_split_gain 以抑制 CabinNum 噪声切分，配合较小 learning_rate (0.02~0.03) + 折内 early stopping + 多 seed 折内 bagging 平均降方差。",
+        "显式约束 n_jobs=4 / num_threads=4，确保 train_val_gap <= 0.055 且 OOF LogLoss 与 Deck G 准确率同步改善。"
+      ]
+    },
+    {
+      "id": "D2_catboost_oblivious",
+      "model_family": "catboost",
+      "title": "CatBoost 对称树 (Oblivious Trees) 原生类别交互基座",
+      "rationale": "CatBoost 对称树在同一深度共享分裂条件，对小样本表格数据天然具有极强抗过拟合与概率校准优势；其原生有序类别统计和自动高阶类别组合与 LightGBM 的 Leaf-wise 贪心分裂形成高度结构性互补。",
+      "key_ideas": [
+        "复用 src/features.py 的 100% 确定性清洗与 exp005c 特征底座，在独立脚本内将全部类别特征（HomePlanet, CryoSleep, Destination, VIP, Deck, Side 及可选 Deck_Side / HomePlanet_Destination 精简组合）安全转为字符串并显式填补缺失为 '__MISSING__'，直接交由 CatBoost 原生 cat_features 处理。",
+        "合理配置对称树正则化（depth=5~6, l2_leaf_reg=6~15, random_strength=1.5~3.0, rsm/subsample 采样, learning_rate=0.03, iterations=2500, early_stopping_rounds=100, eval_metric='Logloss'），并结合多 random_seed 折内平均进一步平滑 0.35-0.65 边界带预测概率。",
+        "显式设置 thread_count=4，严格禁止在折外构造任何含标签的目标编码。"
+      ]
+    },
+    {
+      "id": "D3_xgboost_depthwise",
+      "model_family": "xgboost",
+      "title": "XGBoost 正则化 Depth-wise 树 + 稳健数值变换视角",
+      "rationale": "XGBoost (tree_method='hist') 的 Depth-wise 生长方式叠加 L1/L2 叶子权重惩罚与最小分裂增益 gamma，在连续消费金额与空间特征上产生不同于 LightGBM 和 CatBoost 的分裂边界，可显著扩充三大家族集成的多样性。",
+      "key_ideas": [
+        "复用 src/features.py 底座，在独立脚本内对强偏态消费列做 log1p 变换并保留精简比例/活跃维度特征（控制总特征紧凑、正交，不堆砌冗余共线列），类别列在每折内严格按 train 词表编码（enable_categorical=True + max_cat_to_onehot，或折内 fit 的 One-Hot/频率编码）。",
+        "采用强正则 Depth-wise 配置：max_depth=4~5、min_child_weight=12~30、gamma=0.1~0.5、subsample=0.75~0.85、colsample_bytree=0.65~0.80、reg_alpha=0.5~2.0、reg_lambda=5.0~15.0、learning_rate=0.02~0.03 + 折内 early stopping + 多 seed 平均。",
+        "显式设置 n_jobs=4 / nthread=4，严格记录 train_acc、oof_acc、oof_logloss 与 train_val_gap（<= 0.055）。"
+      ]
+    }
+  ],
+  "round_2_outlook": "若 Round 1 尚未同时满足全部最终验收标准（尤其若集成 OOF < 0.8180 或 Earth/Deck G 仍存明显改进空间），Round 2 将基于 Round 1 测评诊断聚焦：(1) 面向 Earth/Deck G 错判样本的定向精细特征迭代与消融；(2) 引入第四模型家族（如 sklearn MLPClassifier / 强正则 LogisticRegression + Spline/OneHot 流水线）增强非树多样性；(3) 针对最优模型组合开展超参精调与严格折内 Stacking / 校准融合冲刺。",
+  "constraints": {
+    "cv_and_leakage": [
+      "必须严格使用与 src/cv_framework.py 完全一致的 StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)，按 PassengerId 前缀 Group 分组，每折运行 assert len(set(groups[tr_idx]) & set(groups[va_idx])) == 0。",
+      "严禁任何折外接触目标列 Transported：所有带监督信息的操作（Target Encoding、特征筛选、早停、阈值分析、Stacking/权重拟合）必须严格限制在各折 train 内或 Nested/OOF 流程中完成。",
+      "所有有状态特征变换（类别词表、Scaler、Encoder、分位数分桶边界等）必须在每折 train 内 fit 后再 transform val 与 test。",
+      "仅保留 100% 确定性零冲突逻辑填补（复用 src/features.py build_features(..., apply_logic_impute=True)），严禁引入 exp003b 式概率猜测填补或 exp004 式大批量冗余特征堆砌（遵循 L001）。"
+    ],
+    "compute_and_threading": [
+      "严格遵守 L000：3 个实验 Agent 并行执行，所有模型与数值库必须显式限制线程数 <= 4（LightGBM: n_jobs=4 / num_threads=4；CatBoost: thread_count=4；XGBoost: n_jobs=4 / nthread=4），绝对禁止 n_jobs=-1 或默认无上限全核并行。",
+      "仅使用 kaggle conda 环境中已安装的依赖（lightgbm, catboost, xgboost, scikit-learn, scipy, numpy, pandas），禁止导入未安装的 optuna 或 torch。"
+    ],
+    "file_isolation_and_artifacts": [
+      "每个并行实验 Agent 只能新建和运行各自专属脚本 src/exp0XX_<short_name>.py（exp_id 全局唯一且不与 exp000~exp005 冲突，建议从 exp006 起编号），严禁修改共享文件 src/cv_framework.py、src/features.py、experiments.md 或其他实验脚本。",
+      "每个实验必须落盘 outputs/<exp_id>_oof.npy（长度 8693，1D 概率，无 NaN/Inf）、outputs/<exp_id>_test.npy（长度 4277，1D 概率，无 NaN/Inf）及 multi_agent/state/round_1_<exp_id>_result.json。",
+      "结果 JSON 与控制台日志必须完整输出：exp_id、model_family、train_acc、oof_acc、oof_logloss、fold_mean、fold_std、fold_scores、train_val_gap (= train_acc - oof_acc)、test_pos_rate。"
+    ]
+  },
+  "acceptance_criteria": {
+    "round_1_gate": [
+      "零泄漏审计 100% 通过：3 个并行实验（LightGBM / CatBoost / XGBoost）均无数据泄漏、无线程超限、无共享文件写冲突。",
+      "过拟合显著受控：3 个不同模型家族单模型的 Train-Val Acc 落差均 <= 0.055（相比 exp005c 的 0.068 下降 >= 0.013）。",
+      "有效模型多样性：至少 3 个不同模型家族成功落盘合规 OOF/Test 预测，跨家族 OOF 概率展现真实互补性，且单模型普遍稳健（目标 >= 0.8140，至少 1 个模型接近或超越 exp005c 的 0.81525 或在 OOF LogLoss / Earth-Deck G 子集上显著更优）。",
+      "集成正收益与 Sanity Check：测评 Agent 采用简洁稳健或严格折内拟合的集成策略后，集成 OOF Accuracy 严格超越所有单模型（且优于 exp005c 的 0.81525），导出 submissions/round_1_ensemble.csv 并通过全部 5 项 Sanity Check。"
+    ],
+    "final_delivery_gate": [
+      "具备 >= 3 个不同模型家族合规单模型并各自落盘 outputs/<exp_id>_{oof,test}.npy。",
+      "测评 Agent 独立验证零数据泄漏，且单模型 Train-Val 过拟合落差 <= 0.055。",
+      "最终融合（Ensemble/Blending）OOF Accuracy 严格超越所有单模型且 >= 0.8180，同时折间方差降低或概率校准 (LogLoss) 提升。",
+      "生成并通过全部 5 项 Sanity Check 的最终可提交文件 submissions/final_ensemble.csv（行数 4277、列名匹配、PassengerId 对齐、零 NaN、Transported 为 bool）。"
+    ]
+  }
+}

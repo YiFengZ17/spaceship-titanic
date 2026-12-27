@@ -1,0 +1,17 @@
+=== ROLE: round3_research | CLI: agy | MODEL: gemini-4-neon-high ===
+
+已完成第 3 轮科研提案设计，并严格按格式写入 [round_3_proposals.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_proposals.json)（已通过 JSON 结构、字段完整度、全局唯一性与无冲突校验；未改动任何共享文件，未运行训练）。
+
+### 核心科研洞察（对齐 [round_3_brief.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_3_brief.json)、[lessons.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/lessons.json) L000–L011 与 [round_2_eval.json](file:///home/yifeng/projects/spaceship-titanic/multi_agent/state/round_2_eval.json)）
+- **全面推广 GroupA，禁止默认打包 GroupB（L010）**：数据核查确认 train/test `Group` 交集为 0；在 `Deck G`（n=2559）中 `GroupHasAdult=0/1` 存在 **+13.2pp** 差异（0.6290 vs 0.4970），`Deck G & CryoSleep=True`（n=1350）中 `GroupNumChildren>=3` 正类率断崖下跌 **-10.6pp**（0.5782 vs 0.6846）。`exp009` 已证实仅加 `GroupA` 3 特征即令强正则 CatBoost 跃升至 `0.82009 / gap 0.04285 / Deck G 0.72138`。
+- **硬算力预算与阶段性 Checkpoint（L007）**：4 个提案全部通过“复用 Stage 0/1 的 `seed=42` 预测拼接多 seed 集成”，将总拟合次数严格压在 **<= 45 次**、预计单脚本总耗时控制在 **25~110s（<= 150s）**，且每阶段完成即原子落盘 checkpoint，根治 420s 超时丢失产物问题。
+- **复合指标选择与去同质化/非树修复（L008/L009/L011）**：全面废弃单一 `min(oof_logloss)` 自动回退；XGBoost 禁用 `lossguide` 强制 `depthwise` + 强列采样；MLP 修复 `OtherTotalSpendLog` 重复 `log1p`、纳入 `GroupA` 并将相关度门禁修正为全局 `r < 0.980`（同时监控边界带与 `Deck G` 子集 `r < 0.95`），严禁退回弱线性模型。
+
+### 4 个可并行独立实验提案一览（全员 `StratifiedGroupKFold(5, seed=42)`、线程 `<= 4`、`gap <= 0.055` 硬门控）
+
+| Exp ID | 脚本路径 | 模型家族 | 核心方案与算力预算 |
+| :--- | :--- | :--- | :--- |
+| `exp012_catboost_reg_groupa` | `src/exp012_catboost_reg_groupa.py` | `catboost` | 锁定 R1 29 维 + `GroupA` 3 特征（32 维），绕开 LOO 循环；Stage 0 复现 `depth=5, l2=20, max_ctr=2` 立即落盘 + Stage 1 扫描 `l2 in {18, 22, 26}` + Stage 2 补 4 seed 构成 5-seed 平均（**40 fits**，约 75~110s）。 |
+| `exp013_xgboost_depthwise_groupa` | `src/exp013_xgboost_depthwise_groupa.py` | `xgboost` | 禁用 `lossguide`，强制 `grow_policy='depthwise'`（`max_depth=4~5`）+ 强列采样（`0.45~0.55`）+ `max_cat_to_onehot=4`；Stage 1 复合规则对比 `V1(GroupA) / V2(+非单调消费占比/MaxSpendShare/熵) / V3(+折内频次)` + Stage 2 精修 + 5-seed 平均（**45 fits**，约 50~85s），目标 `r_vs_exp006 <= 0.993`。 |
+| `exp014_nontree_mlp_groupa` | `src/exp014_nontree_mlp_groupa.py` | `mlp` | 折内 `QuantileTransformer(normal) + SplineTransformer(n_knots=6) + OHE`（修复二次 `log1p`）+ `GroupA`（含 `FineAgeStage`）；Stage 1 2 组特征对比（附 2s `Spline-LogReg` 仅作日志对照）+ Stage 2 对比 `(128,64)/0.60` vs `(96,48)/0.35 (relu/tanh)` + 4-seed 平均（**35 MLP fits**，约 65~110s），目标全局 `r < 0.980`、边界带/`Deck G` `r < 0.95`。 |
+| `exp015_lgbm_reg_groupa` | `src/exp015_lgbm_reg_groupa.py` | `lightgbm` | 不改动 `exp006`，将 `GroupA` 3 特征推广至第 4 家族 Leaf-wise LightGBM（以 `FineAgeStage` 替代 `AgeStage` 构成 31 维）；Stage 0 控制变量基线 + Stage 1 解耦扫描 3 组叶数/路径平滑正则 + 5-seed 平均（**40 fits**，约 25~45s），补齐纯合规 4 家族融合高上限主干。 |
